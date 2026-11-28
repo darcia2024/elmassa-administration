@@ -57,7 +57,8 @@ export function resolveBookingPaymentStatus(
   paid: number,
   remaining: number,
 ): "Lunas" | "Sudah 50%" | "DP" | "Belum Bayar" {
-  if ((total > 0 && paid >= total) || (paid > 0 && remaining <= 0)) return "Lunas";
+  // A total of 0 means nothing is owed (a free seat), same as resolveBookingStatus.
+  if (total <= 0 || paid >= total || (paid > 0 && remaining <= 0)) return "Lunas";
   if (total > 0 && paid >= total * 0.5) return "Sudah 50%";
   if (paid > 0) return "DP";
   return "Belum Bayar";
