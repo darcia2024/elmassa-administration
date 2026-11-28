@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { REPO } from "./db.mjs";
 import { DEMO_EMAIL, DEMO_PASSWORD } from "./seed.mjs";
 
-export const BASE = "http://localhost:3100";
+export const BASE = `http://localhost:${process.env.DEMO_PORT || 3100}`;
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const RAW = path.join(HERE, "raw");
 const STATE = path.join(HERE, "state.json");

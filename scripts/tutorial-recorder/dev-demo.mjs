@@ -17,7 +17,8 @@ const env = {
   ALLOW_DATA_RESET: "false",
 };
 
-const child = spawn(process.execPath, [path.join(REPO, "node_modules/next/dist/bin/next"), "dev", "-p", "3100"], {
+// DEMO_PORT if 3100 is taken by another project (seed.mjs/rec.mjs read it too).
+const child = spawn(process.execPath, [path.join(REPO, "node_modules/next/dist/bin/next"), "dev", "-p", process.env.DEMO_PORT || "3100"], {
   cwd: REPO,
   env,
   stdio: "inherit",
