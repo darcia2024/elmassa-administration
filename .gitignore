@@ -12,3 +12,6 @@ pnpm-debug.log*
 
 # design-skill working files (screenshots, direction sheet)
 .taste-skill/
+
+# local agent skill files (NgodingPakeAI)
+.agents/
