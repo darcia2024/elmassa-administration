@@ -56,9 +56,12 @@ export function resolveBookingPaymentStatus(
   total: number,
   paid: number,
   remaining: number,
+  storedStatus?: string,
 ): "Lunas" | "Sudah 50%" | "DP" | "Belum Bayar" {
-  // A total of 0 means nothing is owed (a free seat), same as resolveBookingStatus.
-  if (total <= 0 || paid >= total || (paid > 0 && remaining <= 0)) return "Lunas";
+  // A total of 0 is either a free seat (staff marked it Lunas) or a price that is not
+  // known yet. Only the booking's own status can tell them apart.
+  if (total <= 0 && paid <= 0) return storedStatus === "Lunas" ? "Lunas" : "Belum Bayar";
+  if (paid >= total || (paid > 0 && remaining <= 0)) return "Lunas";
   if (total > 0 && paid >= total * 0.5) return "Sudah 50%";
   if (paid > 0) return "DP";
   return "Belum Bayar";
@@ -101,7 +104,7 @@ export async function getPaymentSummary(opts?: {
     const paid = Number(r.paidAmount) || 0;
     const remaining = Math.max(total - paid, 0);
     const pax = Number(r.participants) || 1;
-    const status = resolveBookingPaymentStatus(total, paid, remaining);
+    const status = resolveBookingPaymentStatus(total, paid, remaining, String(r.status ?? ""));
     const percentPaid = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0;
 
     // Update globalStats

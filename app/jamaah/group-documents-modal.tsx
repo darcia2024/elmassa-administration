@@ -170,8 +170,8 @@ export function ModalShell({
       >
         <div className="flex items-start justify-between gap-4 px-5 pb-3 pt-4">
           <div className="min-w-0">
-            <h3 className="truncate text-lg font-semibold text-brand-cocoa">{title}</h3>
-            {subtitle ? <div className="mt-0.5 text-sm text-stone-500">{subtitle}</div> : null}
+            <h3 className="truncate text-base font-semibold tracking-tight text-brand-cocoa">{title}</h3>
+            {subtitle ? <div className="mt-0.5 text-xs font-medium text-stone-500">{subtitle}</div> : null}
           </div>
           <button
             type="button"
@@ -198,7 +198,7 @@ function Fact({ label, value }: { label: string; value?: string | number | null 
   return (
     <div className="min-w-0">
       <dt className="text-xs text-stone-500">{label}</dt>
-      <dd className={`mt-0.5 text-sm ${v ? "text-brand-cocoa" : "text-stone-400"}`} title={v || undefined}>
+      <dd className={`mt-0.5 text-[13px] ${v ? "text-brand-cocoa" : "text-stone-400"}`} title={v || undefined}>
         {v || "—"}
       </dd>
     </div>
@@ -221,9 +221,9 @@ function Tabs<T extends string>({
           key={t.value}
           type="button"
           onClick={() => onChange(t.value)}
-          className={`-mb-px flex-none whitespace-nowrap border-b-2 pb-2 text-sm transition ${
+          className={`-mb-px flex-none whitespace-nowrap border-b-2 pb-2 text-[13px] transition ${
             value === t.value
-              ? "border-brand-pink font-medium text-brand-cocoa"
+              ? "border-brand-pink font-semibold text-brand-cocoa"
               : "border-transparent text-stone-500 hover:text-brand-cocoa"
           }`}
         >
@@ -243,7 +243,7 @@ function SearchField({ value, onChange, placeholder }: { value: string; onChange
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-9 w-full rounded-lg border border-stone-200 bg-white pl-9 pr-3 text-sm text-brand-cocoa outline-none placeholder:text-stone-400 focus:border-brand-pink"
+        className="h-9 w-full rounded-lg border border-stone-200 bg-white pl-9 pr-3 text-[13px] text-brand-cocoa outline-none placeholder:text-stone-400 focus:border-brand-pink"
       />
     </div>
   );
@@ -252,7 +252,7 @@ function SearchField({ value, onChange, placeholder }: { value: string; onChange
 const genderLabel = (g?: string) => (g === "F" || g === "P" ? "Wanita" : g === "M" || g === "L" ? "Pria" : "—");
 
 const ghostButton =
-  "inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-sm font-medium text-brand-cocoa transition hover:border-stone-300 hover:bg-stone-50";
+  "inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-[13px] font-medium text-brand-cocoa transition hover:border-stone-300 hover:bg-stone-50";
 
 /**
  * Modal Detail Tiket (Domestik / Internasional). Shows only what the ticket file holds:
@@ -303,7 +303,7 @@ export function ModalDetailTiket({
               onClose();
               onOpenUpload?.();
             }}
-            className="text-sm font-medium text-stone-600 hover:text-brand-cocoa"
+            className="text-[13px] font-medium text-stone-600 hover:text-brand-cocoa"
           >
             Ganti berkas tiket
           </button>
@@ -314,7 +314,7 @@ export function ModalDetailTiket({
                 Unduh berkas
               </a>
             ) : null}
-            <button type="button" onClick={onClose} className="h-9 rounded-lg bg-brand-pink px-4 text-sm font-medium text-white hover:bg-brand-pinkHover">
+            <button type="button" onClick={onClose} className="h-9 rounded-lg bg-brand-pink px-4 text-[13px] font-semibold text-white hover:bg-brand-pinkHover">
               Tutup
             </button>
           </div>
@@ -345,12 +345,12 @@ export function ModalDetailTiket({
         <div className="mt-4 space-y-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <SearchField value={search} onChange={setSearch} placeholder="Cari nama, e-tiket, atau PNR" />
-            <span className="text-sm tabular-nums text-stone-500">
+            <span className="text-[13px] tabular-nums text-stone-500">
               {filteredPax.length} dari {passengers.length} penumpang
             </span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[520px] text-left text-sm">
+            <table className="w-full min-w-[520px] text-left text-[13px]">
               <thead>
                 <tr className="text-xs text-stone-500">
                   <th className="w-10 py-2 pr-3 text-right font-normal">No</th>
@@ -380,14 +380,14 @@ export function ModalDetailTiket({
         </div>
       ) : (
         <div className="mt-4 rounded-lg bg-stone-50 px-6 py-10 text-center">
-          <p className="text-sm font-medium text-brand-cocoa">Berkas tiket belum diunggah</p>
+          <p className="text-[13px] font-medium text-brand-cocoa">Berkas tiket belum diunggah</p>
           <button
             type="button"
             onClick={() => {
               onClose();
               onOpenUpload?.();
             }}
-            className="mt-3 text-sm font-medium text-brand-pink hover:underline"
+            className="mt-3 text-[13px] font-medium text-brand-pink hover:underline"
           >
             Unggah berkas tiket
           </button>
@@ -446,7 +446,7 @@ export function ModalDetailRoomlist({
               onClose();
               onOpenUpload?.();
             }}
-            className="text-sm font-medium text-stone-600 hover:text-brand-cocoa"
+            className="text-[13px] font-medium text-stone-600 hover:text-brand-cocoa"
           >
             Ganti berkas roomlist
           </button>
@@ -457,7 +457,7 @@ export function ModalDetailRoomlist({
                 Unduh berkas
               </a>
             ) : null}
-            <button type="button" onClick={onClose} className="h-9 rounded-lg bg-brand-pink px-4 text-sm font-medium text-white hover:bg-brand-pinkHover">
+            <button type="button" onClick={onClose} className="h-9 rounded-lg bg-brand-pink px-4 text-[13px] font-semibold text-white hover:bg-brand-pinkHover">
               Tutup
             </button>
           </div>
@@ -489,12 +489,12 @@ export function ModalDetailRoomlist({
           <div className="mt-4 space-y-3">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <SearchField value={search} onChange={setSearch} placeholder="Cari nama, tipe, atau nomor kamar" />
-              <span className="text-sm tabular-nums text-stone-500">
+              <span className="text-[13px] tabular-nums text-stone-500">
                 {filtered.length} dari {rows.length} jamaah
               </span>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[600px] text-left text-sm">
+              <table className="w-full min-w-[600px] text-left text-[13px]">
                 <thead>
                   <tr className="text-xs text-stone-500">
                     <th className="w-10 py-2 pr-3 text-right font-normal">No</th>
@@ -525,10 +525,10 @@ export function ModalDetailRoomlist({
         </>
       ) : (
         <div className="mt-5 rounded-lg bg-stone-50 px-6 py-10 text-center">
-          <p className="text-sm font-medium text-brand-cocoa">
+          <p className="text-[13px] font-medium text-brand-cocoa">
             {data?.fileUrl ? "Daftar kamar ada di berkas roomlist" : "Roomlist belum diunggah"}
           </p>
-          <p className="mt-1 text-sm text-stone-500">
+          <p className="mt-1 text-xs font-medium text-stone-500">
             {data?.fileUrl ? "Unduh berkasnya untuk melihat pembagian kamar." : "Unggah berkas roomlist grup ini (Excel atau PDF)."}
           </p>
           {!data?.fileUrl ? (
@@ -538,7 +538,7 @@ export function ModalDetailRoomlist({
                 onClose();
                 onOpenUpload?.();
               }}
-              className="mt-3 text-sm font-medium text-brand-pink hover:underline"
+              className="mt-3 text-[13px] font-medium text-brand-pink hover:underline"
             >
               Unggah roomlist
             </button>
@@ -604,20 +604,20 @@ export function ModalUploadDokumen({
     <ModalShell isOpen={isOpen} onClose={onClose} title={labels.title} subtitle={groupName || undefined} width="max-w-md">
       <form onSubmit={handleUpload} className="space-y-4">
         <label className="block">
-          <span className="mb-1 block text-sm text-brand-cocoa">Berkas</span>
+          <span className="mb-1 block text-[13px] text-brand-cocoa">Berkas</span>
           <input
             type="file"
             accept={labels.accept}
             aria-describedby="upload-hint"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            className="w-full cursor-pointer rounded-lg border border-stone-200 p-1 text-sm text-stone-600 file:mr-3 file:rounded-md file:border-0 file:bg-stone-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-brand-cocoa hover:file:bg-stone-200"
+            className="w-full cursor-pointer rounded-lg border border-stone-200 p-1 text-[13px] text-stone-600 file:mr-3 file:rounded-md file:border-0 file:bg-stone-100 file:px-3 file:py-1.5 file:text-[13px] file:font-medium file:text-brand-cocoa hover:file:bg-stone-200"
           />
           <span id="upload-hint" className="mt-1 block text-xs text-stone-500">
             {labels.hint}
           </span>
         </label>
 
-        {errorMessage ? <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{errorMessage}</p> : null}
+        {errorMessage ? <p className="rounded-lg bg-rose-50 px-3 py-2 text-[13px] text-rose-700">{errorMessage}</p> : null}
 
         <div className="flex items-center justify-end gap-2">
           <button type="button" onClick={onClose} className={ghostButton}>
@@ -626,7 +626,7 @@ export function ModalUploadDokumen({
           <button
             type="submit"
             disabled={isUploading || !file}
-            className="h-9 rounded-lg bg-brand-pink px-4 text-sm font-medium text-white hover:bg-brand-pinkHover disabled:opacity-50"
+            className="h-9 rounded-lg bg-brand-pink px-4 text-[13px] font-semibold text-white hover:bg-brand-pinkHover disabled:opacity-50"
           >
             {isUploading ? "Mengunggah…" : "Simpan"}
           </button>

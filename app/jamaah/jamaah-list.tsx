@@ -65,6 +65,13 @@ function formatDate(iso: string | null) {
     : d.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
 }
 
+/** All-caps names (from manifests) are shown in title case so the list reads evenly. */
+function displayName(name: string) {
+  const n = String(name || "").trim();
+  if (!n || n !== n.toUpperCase() || !/[A-Z]/.test(n)) return n;
+  return n.toLowerCase().replace(/(^|[\s'(.-])([a-z])/g, (_, p: string, c: string) => p + c.toUpperCase());
+}
+
 function formatIDR(value: number) {
   return `Rp ${Math.round(Number(value) || 0).toLocaleString("id-ID")}`;
 }
@@ -168,7 +175,7 @@ function ProcessSelect({
       value={processStatusOf(row, map)}
       onClick={(e) => e.stopPropagation()}
       onChange={(e) => onChange?.(row.id, e.target.value)}
-      aria-label={`Proses dokumen ${row.fullName}`}
+      aria-label={`Proses dokumen ${displayName(row.fullName)}`}
       className="h-8 w-[58%] min-w-0 max-w-[210px] cursor-pointer truncate rounded-lg md:w-auto border border-stone-200 bg-white px-2 text-xs text-stone-700 outline-none transition hover:border-stone-300 focus:border-brand-pink"
     >
       {PROCESS_OPTIONS.map((o) => (
@@ -196,7 +203,7 @@ function JamaahTable({
   if (items.length === 0) {
     return (
       <div className="rounded-xl bg-stone-50 px-6 py-10 text-center">
-        <p className="text-sm font-medium text-brand-cocoa">Tidak ada jamaah yang cocok</p>
+        <p className="text-[13px] font-medium text-brand-cocoa">Tidak ada jamaah yang cocok</p>
         <p className="mt-1 text-xs text-stone-500">Ubah pencarian atau filter, atau tambahkan jamaah baru.</p>
       </div>
     );
@@ -210,7 +217,7 @@ function JamaahTable({
           <li key={row.id} className="py-3">
             <Link href={`/jamaah/${row.id}`} className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-brand-cocoa">{row.fullName}</p>
+                <p className="truncate text-[13px] font-semibold text-brand-cocoa">{displayName(row.fullName)}</p>
                 <p className="mt-0.5 truncate text-xs text-stone-500">
                   {row.passportNumber || "Paspor —"}
                   {showGroupColumn && row.departureNames[0] ? ` · ${row.departureNames[0]}` : ""}
@@ -228,7 +235,7 @@ function JamaahTable({
 
       {/* Desktop table */}
       <div className="hidden overflow-x-auto md:block">
-        <table className="w-full min-w-[820px] border-collapse text-left text-sm">
+        <table className="w-full min-w-[820px] border-collapse text-left text-[13px]">
           <thead>
             <tr className="text-xs font-normal text-stone-500">
               <th className="py-2 pr-3 font-normal">Jamaah</th>
@@ -246,7 +253,7 @@ function JamaahTable({
               <tr key={row.id} className="border-t border-stone-100 transition hover:bg-stone-50/70">
                 <td className="py-2.5 pr-3">
                   <Link href={`/jamaah/${row.id}`} className="font-semibold text-brand-cocoa hover:text-brand-pink">
-                    {row.fullName}
+                    {displayName(row.fullName)}
                   </Link>
                   <p className="text-xs text-stone-500">
                     {row.phone || "—"}
@@ -282,7 +289,7 @@ function JamaahTable({
                   <Link
                     href={`/jamaah/${row.id}`}
                     className="inline-grid h-7 w-7 place-items-center rounded-lg text-stone-400 transition hover:bg-stone-100 hover:text-brand-cocoa"
-                    aria-label={`Buka profil ${row.fullName}`}
+                    aria-label={`Buka profil ${displayName(row.fullName)}`}
                   >
                     <ChevronRight className="h-4 w-4" />
                   </Link>
@@ -728,7 +735,7 @@ export function JamaahList() {
   if (isLoading) {
     return (
       <div className="rounded-xl border border-stone-200/70 bg-white p-10 text-center">
-        <p className="text-sm text-stone-500">Memuat database jamaah…</p>
+        <p className="text-xs font-medium text-stone-500">Memuat database jamaah…</p>
       </div>
     );
   }
@@ -794,7 +801,7 @@ export function JamaahList() {
         placeholder={placeholder}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        className="h-9 w-full rounded-lg border border-stone-200 bg-white pl-9 pr-3 text-sm text-brand-cocoa outline-none transition placeholder:text-stone-400 focus:border-brand-pink"
+        className="h-9 w-full rounded-lg border border-stone-200 bg-white pl-9 pr-3 text-[13px] text-brand-cocoa outline-none transition placeholder:text-stone-400 focus:border-brand-pink"
       />
     </div>
   );
@@ -802,7 +809,7 @@ export function JamaahList() {
   const addButton = (
     <Link
       href="/jamaah/baru"
-      className="inline-flex h-9 flex-none items-center gap-1.5 rounded-lg bg-brand-pink px-4 text-sm font-medium text-white transition hover:bg-brand-pinkHover"
+      className="inline-flex h-9 flex-none items-center gap-1.5 rounded-lg bg-brand-pink px-4 text-[13px] font-semibold text-white transition hover:bg-brand-pinkHover"
     >
       <Plus className="h-4 w-4" strokeWidth={2} />
       Tambah jamaah
@@ -819,7 +826,7 @@ export function JamaahList() {
       aria-label={label}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className={`h-9 rounded-lg border bg-white px-2.5 text-sm outline-none transition focus:border-brand-pink ${
+      className={`h-9 rounded-lg border bg-white px-2.5 text-[13px] outline-none transition focus:border-brand-pink ${
         value ? "border-brand-pink text-brand-cocoa" : "border-stone-200 text-stone-600"
       }`}
     >
@@ -856,7 +863,7 @@ export function JamaahList() {
           { value: "Belum Bayar", label: "Belum bayar" },
         ])}
       </div>
-      <div className="flex items-center gap-3 text-sm text-stone-500">
+      <div className="flex items-center gap-3 text-xs font-medium text-stone-500">
         <span className="tabular-nums">
           {filtered.length} dari {currentScopedRows.length} jamaah
         </span>
@@ -879,10 +886,10 @@ export function JamaahList() {
       <section className="rounded-xl border border-stone-200/80 bg-white" aria-label="Ringkasan">
         <div className="grid grid-cols-1 divide-stone-100 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x">
           <div className="p-4">
-            <p className="text-[13px] text-stone-500">Jamaah</p>
-            <p className="mt-1 whitespace-nowrap text-xl font-semibold tabular-nums text-brand-cocoa sm:text-2xl">
+            <p className="text-xs font-medium text-stone-500">Jamaah</p>
+            <p className="mt-1.5 whitespace-nowrap text-xl font-semibold tabular-nums tracking-tight text-brand-cocoa sm:text-[22px]">
               {list.length}
-              {seat ? <span className="text-base font-normal text-stone-400"> /{seat} seat</span> : null}
+              {seat ? <span className="text-[13px] font-medium text-stone-400"> /{seat} seat</span> : null}
             </p>
             <p className="mt-0.5 text-xs text-stone-500">
               {seat == null
@@ -893,13 +900,13 @@ export function JamaahList() {
             </p>
           </div>
           <div className="p-4">
-            <p className="text-[13px] text-stone-500">Dana terkumpul</p>
-            <p className="mt-1 whitespace-nowrap text-xl font-semibold tabular-nums text-brand-cocoa sm:text-2xl">{formatIDR(stats.totalPaid)}</p>
+            <p className="text-xs font-medium text-stone-500">Dana terkumpul</p>
+            <p className="mt-1.5 whitespace-nowrap text-xl font-semibold tabular-nums tracking-tight text-brand-cocoa sm:text-[22px]">{formatIDR(stats.totalPaid)}</p>
             <p className="mt-0.5 text-xs text-stone-500">dari tagihan {formatIDR(stats.totalBilled)}</p>
           </div>
           <div className="border-t border-stone-100 p-4 sm:border-t-0 lg:border-t-0">
-            <p className="text-[13px] text-stone-500">Sisa tagihan</p>
-            <p className="mt-1 whitespace-nowrap text-xl font-semibold tabular-nums text-brand-cocoa sm:text-2xl">{formatIDR(stats.totalOutstanding)}</p>
+            <p className="text-xs font-medium text-stone-500">Sisa tagihan</p>
+            <p className="mt-1.5 whitespace-nowrap text-xl font-semibold tabular-nums tracking-tight text-brand-cocoa sm:text-[22px]">{formatIDR(stats.totalOutstanding)}</p>
             <button
               type="button"
               onClick={() => setPaymentDetailModal({ isOpen: true, status: "Belum Lunas" })}
@@ -909,10 +916,10 @@ export function JamaahList() {
             </button>
           </div>
           <div className="border-t border-stone-100 p-4 sm:border-t-0 lg:border-t-0">
-            <p className="text-[13px] text-stone-500">Siap masuk manifest</p>
-            <p className="mt-1 whitespace-nowrap text-xl font-semibold tabular-nums text-brand-cocoa sm:text-2xl">
+            <p className="text-xs font-medium text-stone-500">Siap masuk manifest</p>
+            <p className="mt-1.5 whitespace-nowrap text-xl font-semibold tabular-nums tracking-tight text-brand-cocoa sm:text-[22px]">
               {ready}
-              <span className="text-base font-normal text-stone-400"> /{list.length}</span>
+              <span className="text-[13px] font-medium text-stone-400"> /{list.length}</span>
             </p>
             <Link href="/manifest" className="mt-0.5 inline-block text-xs font-medium text-brand-pink hover:underline">
               Buka manifest
@@ -969,7 +976,7 @@ export function JamaahList() {
   ) => (
     <div className="flex items-center justify-between gap-3 py-2">
       <div className="min-w-0">
-        <p className="text-sm text-brand-cocoa">{label}</p>
+        <p className="text-[13px] text-brand-cocoa">{label}</p>
         <p className="truncate text-xs text-stone-500">{has ? detail : "Belum diunggah"}</p>
       </div>
       <button
@@ -985,7 +992,7 @@ export function JamaahList() {
   const fact = (label: string, value: string) => (
     <div className="min-w-0">
       <dt className="text-xs text-stone-500">{label}</dt>
-      <dd className={`mt-0.5 truncate text-sm ${value ? "text-brand-cocoa" : "text-stone-400"}`} title={value || undefined}>
+      <dd className={`mt-0.5 truncate text-[13px] ${value ? "text-brand-cocoa" : "text-stone-400"}`} title={value || undefined}>
         {value || "—"}
       </dd>
     </div>
@@ -1006,9 +1013,9 @@ export function JamaahList() {
                   handleSelectGroup(t.name);
                   setViewMode("group");
                 }}
-                className={`flex flex-none items-center gap-1.5 whitespace-nowrap border-b-2 pb-2.5 pt-1 text-sm transition ${
+                className={`flex flex-none items-center gap-1.5 whitespace-nowrap border-b-2 pb-2.5 pt-1 text-[13px] transition ${
                   active
-                    ? "border-brand-pink font-medium text-brand-cocoa"
+                    ? "border-brand-pink font-semibold text-brand-cocoa"
                     : "border-transparent text-stone-500 hover:text-brand-cocoa"
                 }`}
               >
@@ -1044,8 +1051,8 @@ export function JamaahList() {
         <>
           <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h2 className="text-[22px] font-semibold text-brand-cocoa">Database jamaah</h2>
-              <p className="mt-0.5 text-sm text-stone-500">
+              <h2 className="text-xl font-semibold tracking-tight text-brand-cocoa">Database jamaah</h2>
+              <p className="mt-0.5 text-xs font-medium text-stone-500">
                 {rows.length} jamaah di {groupNames.filter((g) => !g.includes("Belum")).length} grup keberangkatan
               </p>
             </div>
@@ -1059,13 +1066,13 @@ export function JamaahList() {
 
           <section className="rounded-xl border border-stone-200/80 bg-white" aria-labelledby="daftar-grup">
             <div className="flex items-center justify-between px-4 pb-1 pt-4">
-              <h3 id="daftar-grup" className="text-base font-semibold text-brand-cocoa">
+              <h3 id="daftar-grup" className="text-[15px] font-semibold text-brand-cocoa">
                 Grup keberangkatan
               </h3>
               <span className="text-xs text-stone-500">Klik grup untuk membuka daftar jamaahnya</span>
             </div>
             <div className="overflow-x-auto px-4 pb-2">
-              <table className="w-full min-w-[720px] text-left text-sm">
+              <table className="w-full min-w-[720px] text-left text-[13px]">
                 <thead>
                   <tr className="text-xs text-stone-500">
                     <th className="py-2 pr-3 font-normal">Grup</th>
@@ -1149,8 +1156,8 @@ export function JamaahList() {
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Semua grup
               </button>
-              <h2 className="mt-1 truncate text-[22px] font-semibold text-brand-cocoa">{selectedGroup}</h2>
-              <p className="mt-0.5 text-sm text-stone-500">{tripLine(activePackage) || "Jadwal belum diisi di paket"}</p>
+              <h2 className="mt-1 truncate text-xl font-semibold tracking-tight text-brand-cocoa">{selectedGroup}</h2>
+              <p className="mt-0.5 text-xs font-medium text-stone-500">{tripLine(activePackage) || "Jadwal belum diisi di paket"}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {groupNames.length > 1 ? (
@@ -1158,7 +1165,7 @@ export function JamaahList() {
                   aria-label="Pindah grup"
                   value={selectedGroup}
                   onChange={(e) => handleSelectGroup(e.target.value)}
-                  className="h-9 max-w-[260px] rounded-lg border border-stone-200 bg-white px-2.5 text-sm text-stone-600 outline-none focus:border-brand-pink lg:hidden"
+                  className="h-9 max-w-[260px] rounded-lg border border-stone-200 bg-white px-2.5 text-[13px] text-stone-600 outline-none focus:border-brand-pink lg:hidden"
                 >
                   {groupNames.map((g) => (
                     <option key={g} value={g}>
@@ -1170,7 +1177,7 @@ export function JamaahList() {
               {activePackage?.id ? (
                 <Link
                   href={`/paket/${activePackage.id}`}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-sm font-medium text-brand-cocoa transition hover:border-stone-300 hover:bg-stone-50"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-[13px] font-medium text-brand-cocoa transition hover:border-stone-300 hover:bg-stone-50"
                 >
                   Rincian paket
                   <ExternalLink className="h-3.5 w-3.5 text-stone-400" />
@@ -1185,7 +1192,7 @@ export function JamaahList() {
           <section className="grid gap-4 rounded-xl border border-stone-200/80 bg-white p-4 lg:grid-cols-[1fr_340px]" aria-label="Info perjalanan">
             <div>
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-semibold text-brand-cocoa">Perjalanan & petugas</h3>
+                <h3 className="text-[15px] font-semibold text-brand-cocoa">Perjalanan & petugas</h3>
                 <button type="button" onClick={openEditLeaders} className="text-xs font-medium text-brand-pink hover:underline">
                   Atur petugas
                 </button>
@@ -1231,11 +1238,11 @@ export function JamaahList() {
           </section>
 
           <section className="space-y-3 rounded-xl border border-stone-200/80 bg-white p-4" aria-labelledby="daftar-jamaah">
-            <h3 id="daftar-jamaah" className="text-base font-semibold text-brand-cocoa">
+            <h3 id="daftar-jamaah" className="text-[15px] font-semibold text-brand-cocoa">
               Daftar jamaah
             </h3>
             {loadError ? (
-              <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{loadError}</p>
+              <p className="rounded-lg bg-rose-50 px-3 py-2 text-[13px] text-rose-700">{loadError}</p>
             ) : null}
             {listToolbar("Cari dalam grup ini")}
             <JamaahTable
@@ -1254,10 +1261,10 @@ export function JamaahList() {
         <section className="space-y-3 rounded-xl border border-stone-200/80 bg-white p-4" aria-labelledby="semua-jamaah">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h2 id="semua-jamaah" className="text-[22px] font-semibold text-brand-cocoa">
+              <h2 id="semua-jamaah" className="text-xl font-semibold tracking-tight text-brand-cocoa">
                 Semua jamaah
               </h2>
-              <p className="mt-0.5 text-sm text-stone-500">Seluruh profil jamaah dari semua grup.</p>
+              <p className="mt-0.5 text-xs font-medium text-stone-500">Seluruh profil jamaah dari semua grup.</p>
             </div>
             {addButton}
           </div>
@@ -1288,7 +1295,7 @@ export function JamaahList() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h3 id="atur-petugas" className="text-base font-semibold text-brand-cocoa">
+              <h3 id="atur-petugas" className="text-[15px] font-semibold text-brand-cocoa">
                 Petugas rombongan
               </h3>
               <button
@@ -1300,8 +1307,8 @@ export function JamaahList() {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="text-sm text-stone-500">{selectedGroup}</p>
-            <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+            <p className="text-xs font-medium text-stone-500">{selectedGroup}</p>
+            <div className="grid grid-cols-1 gap-3 text-[13px] sm:grid-cols-2">
               {(
                 [
                   ["tlName", "Nama tour leader"],
@@ -1325,14 +1332,14 @@ export function JamaahList() {
               <button
                 type="button"
                 onClick={() => setIsEditLeadersOpen(false)}
-                className="h-9 rounded-lg border border-stone-200 px-4 text-sm font-medium text-stone-600 hover:bg-stone-50"
+                className="h-9 rounded-lg border border-stone-200 px-4 text-[13px] font-medium text-stone-600 hover:bg-stone-50"
               >
                 Batal
               </button>
               <button
                 type="button"
                 onClick={handleSaveLeaders}
-                className="h-9 rounded-lg bg-brand-pink px-4 text-sm font-medium text-white hover:bg-brand-pinkHover"
+                className="h-9 rounded-lg bg-brand-pink px-4 text-[13px] font-semibold text-white hover:bg-brand-pinkHover"
               >
                 Simpan
               </button>

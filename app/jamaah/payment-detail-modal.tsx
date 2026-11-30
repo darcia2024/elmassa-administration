@@ -22,6 +22,13 @@ type JamaahRow = {
   companionCount: number;
 };
 
+/** All-caps names (from manifests) are shown in title case so the list reads evenly. */
+function displayName(name: string) {
+  const n = String(name || "").trim();
+  if (!n || n !== n.toUpperCase() || !/[A-Z]/.test(n)) return n;
+  return n.toLowerCase().replace(/(^|[\s'(.-])([a-z])/g, (_, p: string, c: string) => p + c.toUpperCase());
+}
+
 function formatIDR(value: number) {
   return `Rp ${Math.round(Number(value) || 0).toLocaleString("id-ID")}`;
 }
@@ -122,7 +129,7 @@ export function ModalDetailJamaahPembayaran({
         <tr>
           <td style="text-align: center; font-size: 11px;">${idx + 1}</td>
           <td style="font-size: 11px; font-weight: 600;">
-            ${j.fullName}
+            ${displayName(j.fullName)}
             <div style="font-size: 9px; color: #666; font-weight: normal;">NIK: ${j.nik || "-"}</div>
           </td>
           <td style="font-size: 11px; font-family: monospace;">${j.passportNumber || "-"}</td>
@@ -408,7 +415,7 @@ export function ModalDetailJamaahPembayaran({
       subtitle={`${groupName || "Semua grup"} · ${stats.count} jamaah`}
       footer={
         <>
-          <span className="text-sm tabular-nums text-stone-500">
+          <span className="text-[13px] tabular-nums text-stone-500">
             {filtered.length} dari {matchingJamaah.length} jamaah
           </span>
           <div className="flex flex-wrap items-center gap-2">
@@ -419,18 +426,18 @@ export function ModalDetailJamaahPembayaran({
                   onFilterTable(status);
                   onClose();
                 }}
-                className="h-9 rounded-lg px-3 text-sm font-medium text-stone-600 hover:bg-stone-100 hover:text-brand-cocoa"
+                className="h-9 rounded-lg px-3 text-[13px] font-medium text-stone-600 hover:bg-stone-100 hover:text-brand-cocoa"
               >
                 Tampilkan di tabel
               </button>
             ) : null}
             <Link
               href="/pembayaran"
-              className="inline-flex h-9 items-center rounded-lg border border-stone-200 px-3 text-sm font-medium text-brand-cocoa hover:bg-stone-50"
+              className="inline-flex h-9 items-center rounded-lg border border-stone-200 px-3 text-[13px] font-medium text-brand-cocoa hover:bg-stone-50"
             >
               Buka kasir
             </Link>
-            <button type="button" onClick={onClose} className="h-9 rounded-lg bg-brand-pink px-4 text-sm font-medium text-white hover:bg-brand-pinkHover">
+            <button type="button" onClick={onClose} className="h-9 rounded-lg bg-brand-pink px-4 text-[13px] font-semibold text-white hover:bg-brand-pinkHover">
               Tutup
             </button>
           </div>
@@ -440,15 +447,15 @@ export function ModalDetailJamaahPembayaran({
       <dl className="grid grid-cols-1 gap-x-6 gap-y-3 rounded-lg bg-stone-50 p-4 sm:grid-cols-3">
         <div>
           <dt className="text-xs text-stone-500">Total tagihan</dt>
-          <dd className="mt-0.5 text-lg font-semibold tabular-nums text-brand-cocoa">{formatIDR(stats.totalBilled)}</dd>
+          <dd className="mt-1 text-lg font-semibold tabular-nums tracking-tight text-brand-cocoa">{formatIDR(stats.totalBilled)}</dd>
         </div>
         <div>
           <dt className="text-xs text-stone-500">Sudah dibayar</dt>
-          <dd className="mt-0.5 text-lg font-semibold tabular-nums text-brand-cocoa">{formatIDR(stats.totalPaid)}</dd>
+          <dd className="mt-1 text-lg font-semibold tabular-nums tracking-tight text-brand-cocoa">{formatIDR(stats.totalPaid)}</dd>
         </div>
         <div>
           <dt className="text-xs text-stone-500">Sisa tagihan</dt>
-          <dd className="mt-0.5 text-lg font-semibold tabular-nums text-brand-cocoa">{formatIDR(stats.totalRemaining)}</dd>
+          <dd className="mt-1 text-lg font-semibold tabular-nums tracking-tight text-brand-cocoa">{formatIDR(stats.totalRemaining)}</dd>
         </div>
       </dl>
 
@@ -460,14 +467,14 @@ export function ModalDetailJamaahPembayaran({
             placeholder="Cari nama, paspor, telepon, atau kode booking"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="h-9 w-full rounded-lg border border-stone-200 bg-white pl-9 pr-3 text-sm text-brand-cocoa outline-none placeholder:text-stone-400 focus:border-brand-pink"
+            className="h-9 w-full rounded-lg border border-stone-200 bg-white pl-9 pr-3 text-[13px] text-brand-cocoa outline-none placeholder:text-stone-400 focus:border-brand-pink"
           />
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={handlePrint}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-sm font-medium text-brand-cocoa hover:bg-stone-50"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-[13px] font-medium text-brand-cocoa hover:bg-stone-50"
           >
             <Printer className="h-4 w-4 text-stone-400" />
             Cetak
@@ -475,7 +482,7 @@ export function ModalDetailJamaahPembayaran({
           <button
             type="button"
             onClick={handleExportCSV}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-sm font-medium text-brand-cocoa hover:bg-stone-50"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-[13px] font-medium text-brand-cocoa hover:bg-stone-50"
           >
             <Download className="h-4 w-4 text-stone-400" />
             Unduh Excel
@@ -485,14 +492,14 @@ export function ModalDetailJamaahPembayaran({
 
       {filtered.length === 0 ? (
         <div className="mt-4 rounded-lg bg-stone-50 px-6 py-10 text-center">
-          <p className="text-sm font-medium text-brand-cocoa">Tidak ada jamaah di daftar ini</p>
-          <p className="mt-1 text-sm text-stone-500">
+          <p className="text-[13px] font-medium text-brand-cocoa">Tidak ada jamaah di daftar ini</p>
+          <p className="mt-1 text-xs font-medium text-stone-500">
             {search ? `Tidak ada yang cocok dengan "${search}".` : `${groupName || "Grup ini"} belum punya jamaah dengan status ini.`}
           </p>
         </div>
       ) : (
         <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-sm">
+          <table className="w-full min-w-[640px] text-left text-[13px]">
             <thead>
               <tr className="text-xs text-stone-500">
                 <th className="py-2 pr-3 font-normal">Jamaah</th>
@@ -509,7 +516,7 @@ export function ModalDetailJamaahPembayaran({
                   <tr key={j.id} className="border-t border-stone-100 transition hover:bg-stone-50/70">
                     <td className="py-2.5 pr-3">
                       <Link href={`/jamaah/${j.id}`} className="font-medium text-brand-cocoa hover:text-brand-pink">
-                        {j.fullName}
+                        {displayName(j.fullName)}
                       </Link>
                       <p className="text-xs text-stone-500">
                         {[j.payInfo.bookingCode || "Belum ada booking", j.passportNumber, j.phone].filter(Boolean).join(" · ")}
@@ -528,7 +535,7 @@ export function ModalDetailJamaahPembayaran({
                     <td className="py-2.5 text-right">
                       <Link
                         href={`/jamaah/${j.id}`}
-                        aria-label={`Buka profil ${j.fullName}`}
+                        aria-label={`Buka profil ${displayName(j.fullName)}`}
                         className="inline-grid h-7 w-7 place-items-center rounded-lg text-stone-400 hover:bg-stone-100 hover:text-brand-cocoa"
                       >
                         <ChevronRight className="h-4 w-4" />
