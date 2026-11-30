@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { formatDateShortID } from "@/lib/format/date";
+import { posterThumbOf, priceTextOf } from "@/lib/packages/display";
 import { ModalTambahGroup } from "@/components/modal-tambah-group";
 import { formatRupiah } from "@/lib/seed-data/derived";
 
@@ -53,27 +54,6 @@ type DashboardStats = {
   finance?: { jamaah: number; billed: number; paid: number; remaining: number; paidPercent: number };
   revenueBars: { day: string; amount: number; height: number; active: boolean }[];
 };
-
-/** A package's price as staff should read it, or "" when it was never set. Used by every card. */
-function priceTextOf(pkg: { numericPrice?: unknown; price?: unknown }) {
-  const n = Number(pkg.numericPrice) || 0;
-  if (n > 0) return formatRupiah(n);
-  const text = String(pkg.price ?? "");
-  return text && text !== "Rp 0" ? text : "";
-}
-
-/**
- * The poster to show on a group card, or null when the group only has the
- * generic default. Mirrors lib/katalog/store: an uploaded (base64) poster is
- * served by /poster-katalog/poster/<id>, a katalog poster has a 480px thumb.
- */
-function posterThumbOf(pkg: { id?: string; posterImg?: unknown }) {
-  const value = String(pkg.posterImg ?? "").trim();
-  if (!value || value === "/poster-el-massa.png") return null;
-  if (value.startsWith("data:")) return pkg.id ? `/poster-katalog/poster/${encodeURIComponent(pkg.id)}` : null;
-  if (/^\/poster-katalog\/images\/[^/]+\.webp$/.test(value)) return value.replace("/poster-katalog/images/", "/poster-katalog/images/thumbs/");
-  return value;
-}
 
 function StatusBadge({ status }: { status: string }) {
   const styles: Record<string, { bg: string; border: string; dot: string }> = {

@@ -34,6 +34,8 @@ import Link from "next/link";
 import { ModalTambahGroup } from "@/components/modal-tambah-group";
 import { KatalogImportBanner } from "./katalog-import-banner";
 import { ItineraryDayItem } from "@/lib/itinerary-generator";
+import { formatDateShortID } from "@/lib/format/date";
+import { daysUntilDeparture, departureCountdown, posterThumbOf, priceTextOf } from "@/lib/packages/display";
 
 type PackageCardItem = {
   id: string;
@@ -149,11 +151,12 @@ export function PackageList() {
 
   // Same packageId-first, fuzzy-name-fallback match /paket/seat uses -- bookings
   // made before the packageId fix (or without it for any reason) still count.
-  const getRemainingSeats = (pkg: PackageCardItem): number => {
-    const target = Number(pkg.targetPax) || 45;
+  /** Quota, people booked and seats left. An unset quota stays 0 ("Kuota belum diisi"), never a guessed 45. */
+  const seatInfo = (pkg: PackageCardItem) => {
+    const quota = Number(pkg.targetPax) || 0;
     const pkgNameClean = (pkg.name || "").split("—")[0].split("(")[0].trim().toLowerCase();
 
-    const bookedSeats = realBookings
+    const booked = realBookings
       .filter((b) => {
         if (b.packageId) return b.packageId === pkg.id;
         const bPkgName = (b.packageName || "").split("—")[0].split("(")[0].trim().toLowerCase();
@@ -161,8 +164,9 @@ export function PackageList() {
       })
       .reduce((sum, b) => sum + (Number(b.participants) || 1), 0);
 
-    return Math.max(target - bookedSeats, 0);
+    return { quota, booked, left: Math.max(quota - booked, 0) };
   };
+  const getRemainingSeats = (pkg: PackageCardItem): number => seatInfo(pkg).left;
 
   const canEditPackage = useMemo(() => {
     const allowedRoles = ["Super Admin", "Manager Operasional", "Admin Paket", "Direktur Utama", "Akun Master"];
@@ -316,33 +320,39 @@ export function PackageList() {
     return [...customPackages, ...officialPackages];
   }, [customPackages]);
 
+  const isDeparted = (pkg: PackageCardItem) => {
+    const days = daysUntilDeparture(pkg as any);
+    return days != null && days < 0;
+  };
+
+  const matchesSearch = (pkg: PackageCardItem) => {
+    const q = searchQuery.toLowerCase().trim();
+    if (!q) return true;
+    return [pkg.name, pkg.makkahHotel, pkg.madinahHotel, pkg.airline, pkg.departuresDate, pkg.category]
+      .some((v) => String(v || "").toLowerCase().includes(q));
+  };
+
+  const upcomingPackages = useMemo(() => allPackages.filter((p) => !isDeparted(p)), [allPackages]);
+  const departedPackages = useMemo(() => allPackages.filter((p) => isDeparted(p)), [allPackages]);
+
+  /** Month chips come from the groups that exist, each with its count -- not a fixed list of months. */
+  const monthChips = useMemo(() => {
+    const counts = new Map<string, { key: string; label: string; count: number }>();
+    for (const pkg of upcomingPackages) {
+      const { key, label } = monthBucketOf(pkg);
+      const chip = counts.get(key) ?? { key, label, count: 0 };
+      chip.count += 1;
+      counts.set(key, chip);
+    }
+    return Array.from(counts.values()).sort((a, b) => a.key.localeCompare(b.key));
+  }, [upcomingPackages]);
+
+  // selectedCategory: "Semua" (every group that has not left), a month key, or "departed".
   const filteredPackages = useMemo(() => {
-    return allPackages.filter((pkg) => {
-      const q = searchQuery.toLowerCase().trim();
-      const matchesSearch =
-        !q ||
-        pkg.name.toLowerCase().includes(q) ||
-        pkg.makkahHotel.toLowerCase().includes(q) ||
-        pkg.madinahHotel.toLowerCase().includes(q) ||
-        pkg.departuresDate.toLowerCase().includes(q) ||
-        (pkg.category && pkg.category.toLowerCase().includes(q));
-
-      if (selectedCategory === "Semua" || selectedCategory === "Semua Paket") {
-        return matchesSearch;
-      }
-
-      const catLower = selectedCategory.toLowerCase();
-      const monthKeyword = selectedCategory.split(" ")[0].toLowerCase();
-
-      const matchesCat =
-        pkg.category.toLowerCase().includes(catLower) ||
-        catLower.includes(pkg.category.toLowerCase()) ||
-        pkg.departuresDate.toLowerCase().includes(monthKeyword) ||
-        ((pkg as any).departureDate && (pkg as any).departureDate.toLowerCase().includes(monthKeyword));
-
-      return matchesSearch && matchesCat;
-    });
-  }, [allPackages, searchQuery, selectedCategory]);
+    const pool = selectedCategory === "departed" ? departedPackages : upcomingPackages;
+    return pool.filter((pkg) => matchesSearch(pkg) && (selectedCategory === "Semua" || selectedCategory === "departed" || monthBucketOf(pkg).key === selectedCategory));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [upcomingPackages, departedPackages, searchQuery, selectedCategory]);
 
   /** Groups become month sections — the way staff actually talk about them
    *  ("rombongan Oktober"), instead of one flat catalogue list. */
@@ -356,9 +366,11 @@ export function PackageList() {
       buckets.set(key, bucket);
     }
 
-    // "zz-" prefix on the undated bucket keeps it last without a special case.
-    return Array.from(buckets.values()).sort((a, b) => a.key.localeCompare(b.key));
-  }, [filteredPackages]);
+    // "zz-" prefix on the undated bucket keeps it last without a special case;
+    // departed groups read newest first.
+    const sorted = Array.from(buckets.values()).sort((a, b) => a.key.localeCompare(b.key));
+    return selectedCategory === "departed" ? sorted.reverse() : sorted;
+  }, [filteredPackages, selectedCategory]);
 
   const handleResetAllData = async () => {
     if (!confirm("⚠️ PERINGATAN:\nApakah kamu yakin ingin MENGHAPUS SEMUA DATA PAKET & BOOKING di SEMUA DEVICE & Supabase Cloud Database?\n\nSeluruh data buatan akan dibersihkan 100% dari semua HP / Komputer.")) {
@@ -388,586 +400,311 @@ export function PackageList() {
     <div className="space-y-6 font-sans">
       <KatalogImportBanner onImported={() => window.location.reload()} />
 
-      {/* ========================================================================= */}
-      {/* 🖥️ 1. DESKTOP MODE LAYOUT (100% UNTOUCHED ORIGINAL 2-COLUMN) */}
-      {/* ========================================================================= */}
-      <div className="hidden md:block space-y-6">
-        
-        {/* Hero Header Section */}
-        <section className="rounded-2xl border border-stone-200/70 bg-white p-5 sm:p-6 shadow-2xs">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-extrabold tracking-tight text-brand-cocoa sm:text-2xl">
-                  Jadwal Keberangkatan
-                </h1>
-                <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-brand-pink border border-brand-pink/20">
-                  Resmi Izin PPIU
-                </span>
-              </div>
-              <p className="text-xs text-stone-500 mt-1 max-w-2xl">
-                Grup keberangkatan per bulan. Buka satu grup untuk mengelola flyer & HPP, itinerary, data pembayaran jamaah, dan manifest.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2.5 shrink-0">
-              <button
-                type="button"
-                onClick={handleResetAllData}
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-stone-200/90 bg-stone-50 px-3 text-xs font-bold text-stone-500 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 transition shrink-0 cursor-pointer active:scale-95"
-                title="Hapus & Reset seluruh data paket & booking di Supabase Cloud"
-              >
-                <Trash2 className="h-4 w-4 text-stone-400 group-hover:text-rose-600" />
-                <span className="hidden lg:inline text-[11px]">Reset Data</span>
-              </button>
-
-              <Link
-                href="/booking/form"
-                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-4 text-xs font-extrabold text-stone-700 hover:bg-stone-100 hover:border-stone-300 transition shrink-0 shadow-2xs"
-              >
-                <Plus className="h-4 w-4 text-stone-500" strokeWidth={2} />
-                <span>Daftar / Booking</span>
-              </Link>
-
-              <button
-                type="button"
-                onClick={() => setIsCreateGroupModalOpen(true)}
-                className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand-pink px-4 text-xs font-black text-white shadow-md shadow-pink-500/20 hover:bg-brand-pinkHover active:scale-95 transition-all shrink-0 cursor-pointer"
-              >
-                <Plus className="h-4 w-4" strokeWidth={2.5} />
-                <span>+ Tambah Group Baru</span>
-              </button>
-
-              <Link
-                href="/paket/kalkulator"
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-pink-600 via-rose-600 to-brand-pink px-4 text-xs font-black text-white shadow-md shadow-pink-500/20 hover:shadow-lg hover:shadow-pink-500/30 hover:brightness-110 active:scale-95 transition-all shrink-0 border border-pink-400/30"
-              >
-                <Sparkles className="h-4 w-4 text-white animate-pulse" />
-                <span>+ Hitung HPP & Buat Paket</span>
-              </Link>
-            </div>
+      {/* One layout for every screen width: the header, a toolbar of real months, then month sections of cards. */}
+      <section className="rounded-2xl border border-stone-200/70 bg-white p-5 sm:p-6 shadow-2xs">
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold tracking-tight text-brand-cocoa sm:text-2xl">Jadwal Keberangkatan</h1>
+            <p className="mt-1 text-sm text-stone-600">
+              <span className="font-semibold text-brand-cocoa">{upcomingPackages.length} grup</span> akan berangkat
+              {departedPackages.length ? <span className="text-stone-500"> · {departedPackages.length} sudah berangkat</span> : null}.
+              Buka satu grup untuk mengelola flyer & HPP, itinerary, pembayaran dan manifest.
+            </p>
           </div>
-        </section>
 
-        {/* 🔎 Search Toolbar & Filters */}
-        <section className="rounded-2xl border border-stone-200/70 bg-white p-4 sm:p-5 shadow-2xs space-y-3">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-stone-400" strokeWidth={1.5} />
-              <input
-                type="text"
-                placeholder="Cari paket Oktober, November, hotel, atau maskapai..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full h-9 rounded-xl border border-stone-200 bg-stone-50/50 pl-9 pr-3 text-xs text-brand-cocoa font-medium placeholder:text-stone-400 outline-none focus:border-brand-pink focus:bg-white transition"
-              />
-            </div>
-
-            {/* min-w-0, bukan shrink-0 + max-w-full. Pasangan lama itu melarang
-                strip menyusut sekaligus menguncinya selebar penuh induk,
-                padahal kolom pencarian duduk di baris yang sama -- jadi isinya
-                minta 62px lebih lebar dari ruang yang ada dan halaman katalog
-                bisa digeser ke samping. overflow-x-auto di bawah ini yang
-                mengurus gulungannya. */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar min-w-0">
-              {([
-                "Semua",
-                "Oktober 2026",
-                "November 2026",
-                "Desember 2026",
-                "Januari 2027",
-                "Februari 2027",
-                "Maret 2027",
-                "April 2027",
-                "Mei 2027",
-                "Juni 2027",
-                "Juli 2027",
-                "Agustus 2027",
-                "September 2027",
-                "Ramadhan 2027",
-                "Spesial",
-              ] as const).map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`h-8 rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap transition ${
-                    selectedCategory === cat
-                      ? "bg-rose-50 text-brand-pink border border-brand-pink/20 font-bold shadow-2xs"
-                      : "text-stone-600 hover:bg-stone-50"
-                  }`}
-                >
-                  {cat === "Semua" ? "Semua Paket" : cat}
-                </button>
-              ))}
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/booking/form"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-4 text-sm font-semibold text-stone-700 hover:bg-stone-50 transition"
+            >
+              <Plus className="h-4 w-4 text-stone-500" strokeWidth={2} />
+              Daftar / Booking
+            </Link>
+            <button
+              type="button"
+              onClick={() => setIsCreateGroupModalOpen(true)}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-brand-pink/40 bg-rose-50 px-4 text-sm font-semibold text-brand-pink hover:bg-rose-100 transition cursor-pointer"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2} />
+              Tambah Grup
+            </button>
+            <Link
+              href="/paket/kalkulator"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand-pink px-4 text-sm font-semibold text-white shadow-2xs hover:bg-brand-pinkHover transition"
+            >
+              <Calculator className="h-4 w-4" />
+              Hitung HPP & Buat Paket
+            </Link>
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* 📦 Paket Grid Cards - Desktop 2-Column Grid */}
-        {filteredPackages.length === 0 ? (
-          <div className="rounded-2xl border border-stone-200/90 bg-white p-10 text-center space-y-4 shadow-2xs">
-            <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-amber-50 text-2xl shadow-inner border border-amber-100">
-              📦
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-base font-extrabold text-stone-900">
-                Tidak ada paket di filter &quot;{selectedCategory}&quot;
-              </h3>
-              <p className="text-xs text-stone-500 max-w-md mx-auto">
-                Paket yang baru saja kamu buat ada di pilihan bulan keberangkatannya (atau klik tombol di bawah untuk menampilkan <b>Semua Paket</b>).
-              </p>
-            </div>
+      {/* Toolbar: search, then one chip per month that actually has groups. */}
+      <section className="space-y-3 rounded-2xl border border-stone-200/70 bg-white p-4 shadow-2xs">
+        <label className="flex h-10 items-center gap-2 rounded-xl border border-stone-200 bg-stone-50/60 px-3 text-sm focus-within:border-brand-pink focus-within:bg-white transition sm:max-w-md">
+          <Search className="h-4 w-4 shrink-0 text-stone-400" strokeWidth={1.5} />
+          <input
+            type="text"
+            placeholder="Cari nama paket, hotel, atau maskapai"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full bg-transparent text-sm text-brand-cocoa outline-none placeholder:text-stone-400"
+          />
+        </label>
+        <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1 no-scrollbar">
+          {[
+            { key: "Semua", label: "Semua", count: upcomingPackages.length },
+            ...monthChips,
+            ...(departedPackages.length ? [{ key: "departed", label: "Sudah berangkat", count: departedPackages.length }] : []),
+          ].map((chip) => {
+            const active = selectedCategory === chip.key;
+            return (
+              <button
+                key={chip.key}
+                type="button"
+                onClick={() => setSelectedCategory(chip.key)}
+                className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 text-sm transition ${
+                  active ? "bg-brand-cocoa font-semibold text-white" : "text-stone-600 hover:bg-stone-100"
+                }`}
+              >
+                {chip.label}
+                <span className={`rounded-full px-1.5 text-xs tabular-nums ${active ? "bg-white/20 text-white" : "bg-stone-100 text-stone-500"}`}>{chip.count}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {filteredPackages.length === 0 ? (
+        <div className="rounded-2xl border border-stone-200/80 bg-white p-10 text-center shadow-2xs">
+          <p className="text-base font-semibold text-brand-cocoa">
+            {allPackages.length === 0 ? "Belum ada grup keberangkatan" : "Tidak ada grup yang cocok"}
+          </p>
+          <p className="mt-1 text-sm text-stone-500">
+            {allPackages.length === 0 ? "Buat paket pertama lewat Hitung HPP & Buat Paket." : "Coba kata kunci lain atau pilih Semua."}
+          </p>
+          {allPackages.length > 0 ? (
             <button
               type="button"
               onClick={() => {
                 setSelectedCategory("Semua");
                 setSearchQuery("");
               }}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-pink px-5 text-xs font-extrabold text-white shadow-xs hover:bg-brand-pinkHover active:scale-95 transition cursor-pointer"
+              className="mt-4 inline-flex h-9 items-center rounded-xl bg-brand-pink px-4 text-sm font-semibold text-white hover:bg-brand-pinkHover transition cursor-pointer"
             >
-              <span>Lihat Semua Paket ({allPackages.length})</span>
+              Tampilkan semua grup
             </button>
-          </div>
-        ) : (
-          <div className="space-y-8">
-            {monthGroups.map((group) => (
-            <section key={group.key} className="space-y-4">
-
-              {/* Month divider — the group heading staff asked for */}
+          ) : null}
+        </div>
+      ) : (
+        <div className="space-y-8">
+          {monthGroups.map((group) => (
+            <section key={group.key} className="space-y-3">
               <header className="flex items-center gap-3">
-                <h2 className="text-sm font-extrabold uppercase tracking-wider text-brand-cocoa whitespace-nowrap">
-                  {group.label}
-                </h2>
-                <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-bold text-stone-600 whitespace-nowrap">
-                  {group.packages.length} Grup
-                </span>
+                <h2 className="whitespace-nowrap text-base font-bold text-brand-cocoa">{group.label}</h2>
+                <span className="whitespace-nowrap text-sm text-stone-500">{group.packages.length} grup</span>
                 <span className="h-px flex-1 bg-stone-200" />
               </header>
 
-              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-2">
-            {group.packages.map((pkg) => (
-            <article
-              key={pkg.id}
-              className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-stone-200/80 bg-white p-5 sm:p-6 shadow-2xs hover:shadow-md hover:border-brand-pink/40 transition-all duration-300 space-y-4"
-            >
-              {/* Top Pill Badges Row */}
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-brand-pink border border-brand-pink/20">
-                    {pkg.category}
-                  </span>
-                  <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-bold text-stone-700">
-                    {pkg.duration}
-                  </span>
-                  {pkg.featured && (
-                    <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 border border-amber-200/60 flex items-center gap-1">
-                      <Star className="h-3 w-3 fill-amber-500 text-amber-500" /> Recommended 2x Jum&apos;at
-                    </span>
-                  )}
-                </div>
+              <div className="grid gap-4 xl:grid-cols-2">
+                {group.packages.map((pkg) => {
+                  const poster = posterThumbOf(pkg);
+                  const priceText = priceTextOf(pkg);
+                  const seats = seatInfo(pkg);
+                  const days = daysUntilDeparture(pkg as any);
+                  const departed = days != null && days < 0;
+                  const dateIso = String((pkg as any).departureDate ?? "");
+                  const dateParts = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateIso);
+                  const seatTone = seats.left <= 0 ? "text-rose-600" : seats.left <= 5 ? "text-amber-700" : "text-emerald-700";
+                  const bonuses = (pkg.bonusHighlights ?? []).filter(Boolean).slice(0, 3);
+                  const specs = [
+                    { label: "Hotel Makkah", value: pkg.makkahHotel },
+                    { label: "Hotel Madinah", value: pkg.madinahHotel },
+                    { label: "Maskapai", value: pkg.airline },
+                  ].filter((s) => s.value && s.value.trim());
 
-                <span className="text-[11px] font-extrabold text-brand-cocoa bg-stone-50 border border-stone-200/60 rounded-full px-2.5 py-0.5">
-                  DP Mulai {pkg.dpMinimum}
-                </span>
-              </div>
+                  return (
+                    <article
+                      key={pkg.id}
+                      className={`group flex min-w-0 flex-col gap-4 rounded-2xl border border-stone-200/80 bg-white p-4 shadow-2xs transition hover:border-brand-pink/50 hover:shadow-xs sm:flex-row ${departed ? "opacity-80" : ""}`}
+                    >
+                      {/* Poster, or the departure date when the group has no poster of its own. */}
+                      <Link
+                        href={`/paket/${encodeURIComponent(pkg.id)}`}
+                        aria-label={`Kelola ${pkg.name}`}
+                        className="relative mx-auto aspect-[3/4] w-40 shrink-0 self-start overflow-hidden rounded-xl bg-stone-100 sm:mx-0 sm:w-36"
+                      >
+                        {poster ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={poster} alt={`Poster ${pkg.name}`} loading="lazy" decoding="async" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+                        ) : (
+                          <div className="flex h-full w-full flex-col items-center justify-center bg-rose-50 text-brand-cocoa">
+                            {dateParts ? (
+                              <>
+                                <span className="text-4xl font-bold leading-none tabular-nums">{Number(dateParts[3])}</span>
+                                <span className="mt-1 text-sm font-semibold uppercase tracking-wide text-brand-pink">{MONTH_NAMES[Number(dateParts[2]) - 1].slice(0, 3)}</span>
+                                <span className="text-xs tabular-nums text-stone-500">{dateParts[1]}</span>
+                              </>
+                            ) : (
+                              <span className="px-2 text-center text-xs text-stone-500">Tanggal belum diisi</span>
+                            )}
+                          </div>
+                        )}
+                        {departed ? (
+                          <span className="absolute inset-x-0 bottom-0 bg-stone-900/70 py-1 text-center text-xs font-semibold text-white">Sudah berangkat</span>
+                        ) : null}
+                      </Link>
 
-              {/* Title & Start Point */}
-              <div className="space-y-1">
-                <p className="text-[11px] font-semibold text-stone-500 flex items-center gap-1 flex-wrap">
-                  <MapPin className="h-3.5 w-3.5 text-brand-pink shrink-0" strokeWidth={1.5} />
-                  <span className="truncate max-w-full">{pkg.startPoint}</span>
-                  <span className="text-stone-300">•</span>
-                  <span className="truncate max-w-full">{pkg.programUmrah}</span>
-                </p>
-                <h3 className="text-base sm:text-lg font-extrabold leading-snug text-brand-cocoa group-hover:text-brand-pink transition">
-                  {pkg.name}
-                </h3>
-              </div>
+                      <div className="flex min-w-0 flex-1 flex-col">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {pkg.category ? <span className="rounded-md bg-rose-50 px-2 py-0.5 text-xs font-semibold text-brand-pink">{pkg.category}</span> : null}
+                          {pkg.duration ? <span className="rounded-md bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-600">{pkg.duration}</span> : null}
+                          {pkg.featured ? (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
+                              <Star className="h-3 w-3 fill-amber-500 text-amber-500" /> Rekomendasi
+                            </span>
+                          ) : null}
+                        </div>
 
-              {/* Price & Date Row */}
-              <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 rounded-xl border border-stone-100 bg-stone-50/50 p-3">
-                <div>
-                  <p className="text-[10px] font-bold uppercase text-stone-400">Keberangkatan</p>
-                  <p className="text-xs font-bold text-brand-cocoa">{pkg.departuresDate}</p>
-                </div>
+                        <h3 className="mt-2 text-lg font-bold leading-snug text-brand-cocoa">{pkg.name}</h3>
+                        <p className="mt-0.5 text-sm text-stone-600">
+                          {dateParts ? formatDateShortID(dateIso) : pkg.departuresDate || "Tanggal belum diisi"}
+                          {days != null && !departed ? <span className="text-stone-400"> · {departureCountdown(days)}</span> : null}
+                        </p>
 
-                <div className="sm:text-right">
-                  <p className="text-[10px] font-bold uppercase text-stone-400">Harga All In</p>
-                  <p className="text-lg sm:text-xl font-black text-brand-pink">{pkg.price}</p>
-                </div>
-              </div>
+                        <div className="mt-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+                          <div>
+                            <p className={priceText ? "text-xl font-bold tabular-nums text-brand-pink" : "text-sm text-stone-400"}>{priceText || "Harga belum diisi"}</p>
+                            {pkg.dpMinimum && pkg.dpMinimum.trim() && pkg.dpMinimum !== "Rp 0" ? (
+                              <p className="text-xs text-stone-500">DP mulai {pkg.dpMinimum}</p>
+                            ) : null}
+                          </div>
+                          <div className="text-right text-sm">
+                            {departed ? (
+                              <p className="text-stone-500">{seats.booked} jamaah berangkat</p>
+                            ) : seats.quota > 0 ? (
+                              <p className={`font-semibold tabular-nums ${seatTone}`}>{seats.left <= 0 ? "Penuh" : `Sisa ${seats.left} dari ${seats.quota} seat`}</p>
+                            ) : (
+                              <p className="text-stone-400">Kuota belum diisi</p>
+                            )}
+                            {!departed ? <p className="text-xs text-stone-500">{seats.booked} jamaah terdaftar</p> : null}
+                          </div>
+                        </div>
+                        {seats.quota > 0 && !departed ? (
+                          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-stone-100" aria-hidden="true">
+                            <div
+                              className={`h-full rounded-full ${seats.left <= 0 ? "bg-rose-500" : "bg-brand-pink"}`}
+                              style={{ width: `${Math.max(seats.booked ? 3 : 0, Math.min(100, Math.round((seats.booked / seats.quota) * 100)))}%` }}
+                            />
+                          </div>
+                        ) : null}
 
-              {/* Hotel & Airline Specs */}
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="rounded-xl border border-stone-200/60 bg-stone-50/60 p-2.5 space-y-0.5">
-                  <p className="text-[10px] font-semibold text-stone-400 uppercase flex items-center gap-1">
-                    <Hotel className="h-3 w-3 text-brand-pink" strokeWidth={1.5} /> Hotel Makkah
-                  </p>
-                  <p className="font-bold text-brand-cocoa truncate">{pkg.makkahHotel}</p>
-                </div>
+                        {specs.length ? (
+                          <dl className="mt-3 space-y-1 border-t border-stone-100 pt-3 text-sm">
+                            {specs.map((s) => (
+                              <div key={s.label} className="flex gap-2">
+                                <dt className="w-28 shrink-0 text-stone-500">{s.label}</dt>
+                                <dd className="min-w-0 truncate font-medium text-stone-800" title={s.value}>{s.value}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                        ) : null}
 
-                <div className="rounded-xl border border-stone-200/60 bg-stone-50/60 p-2.5 space-y-0.5">
-                  <p className="text-[10px] font-semibold text-stone-400 uppercase flex items-center gap-1">
-                    <Hotel className="h-3 w-3 text-emerald-600" strokeWidth={1.5} /> Hotel Madinah
-                  </p>
-                  <p className="font-bold text-stone-800 truncate">{pkg.madinahHotel}</p>
-                </div>
+                        {bonuses.length ? (
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {bonuses.map((b) => (
+                              <span key={b} className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-xs text-amber-900">
+                                <Gift className="h-3 w-3 text-amber-600" strokeWidth={1.5} />
+                                {b}
+                              </span>
+                            ))}
+                          </div>
+                        ) : null}
 
-                <div className="col-span-2 rounded-xl border border-stone-200/60 bg-stone-50/60 p-2.5 space-y-0.5">
-                  <p className="text-[10px] font-semibold text-stone-400 uppercase flex items-center gap-1">
-                    <Plane className="h-3 w-3 text-sky-600" strokeWidth={1.5} /> Maskapai & Flight
-                  </p>
-                  <p className="font-bold text-sky-900 truncate">{pkg.airline}</p>
-                </div>
-              </div>
-
-              {/* Bonus Highlights */}
-              <div className="rounded-xl border border-amber-200/70 bg-amber-50/40 p-3 space-y-1.5">
-                <p className="text-[11px] font-bold text-amber-900 flex items-center gap-1">
-                  <Gift className="h-3.5 w-3.5 text-amber-700" strokeWidth={1.5} /> Bonus Spesial Paket:
-                </p>
-                <ul className="space-y-1 text-[11px] font-medium text-amber-950">
-                  {(pkg.bonusHighlights || ["Free City Tour Thaif", "Kereta Cepat Haramain", "Air Zamzam 5L Free"]).map((bonus, bIdx) => (
-                    <li key={bIdx} className="flex items-center gap-1.5">
-                      <CheckCircle2 className="h-3 w-3 text-amber-600 shrink-0" />
-                      <span>{bonus}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* Rincian Itinerary & Standalone Web App Link */}
-              <div className="rounded-xl border border-rose-200/80 bg-gradient-to-r from-rose-50/40 via-amber-50/30 to-rose-50/20 p-3 space-y-2">
-                <div className="flex items-center justify-between">
-                  <p className="text-[11px] font-bold text-stone-900 flex items-center gap-1.5">
-                    <CalendarDays className="h-3.5 w-3.5 text-brand-pink" />
-                    <span>Rincian Itinerary (12 Hari Program)</span>
-                  </p>
-                </div>
-
-                <div className="space-y-1 text-[11px] font-medium">
-                  <div className="flex items-center gap-2 text-stone-800">
-                    <span className="bg-brand-pink text-white text-[9px] font-black px-1.5 py-0.5 rounded-xs shrink-0">H1</span>
-                    <span className="truncate">Pangkalpinang (PGK) ➔ Jakarta (CGK) ➔ Transit Airport Lounge</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-stone-800">
-                    <span className="bg-brand-pink text-white text-[9px] font-black px-1.5 py-0.5 rounded-xs shrink-0">H2</span>
-                    <span className="truncate">Jakarta ➔ Jeddah ➔ Madinah (Check-in Hotel {pkg.madinahHotel || "Madinah"})</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-stone-800">
-                    <span className="bg-brand-pink text-white text-[9px] font-black px-1.5 py-0.5 rounded-xs shrink-0">H3</span>
-                    <span className="truncate">Madinah – Ziarah Raudhah Tasreh & Makam Rasulullah SAW</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-stone-800">
-                    <span className="bg-[#2a170e] text-amber-300 text-[9px] font-black px-1.5 py-0.5 rounded-xs shrink-0">H6</span>
-                    <span className="truncate">Madinah ➔ Miqat Bir Ali ➔ Makkah (Pelaksanaan Umrah 1)</span>
-                  </div>
-                </div>
-
-                {/* Information Update Seat Kuota */}
-                <div className="rounded-xl border border-stone-200/80 bg-stone-50/80 p-2.5 flex items-center justify-between text-xs font-sans">
-                  <div className="flex items-center gap-1.5 font-bold text-stone-900">
-                    <span className="text-stone-500 font-semibold">Seat Kuota:</span>
-                    <span className="text-brand-pink font-extrabold bg-rose-50 border border-brand-pink/20 px-2 py-0.5 rounded-md">
-                      {getRemainingSeats(pkg)} Seat Tersedia
-                    </span>
-                  </div>
-                  <Link href="/paket/seat" className="text-[11px] font-extrabold text-stone-700 hover:text-brand-pink underline">
-                    Update Seat 💺
-                  </Link>
-                </div>
-
-                <a
-                  href={`https://itineraryelmassa-weld.vercel.app/?packageId=${encodeURIComponent(pkg.id)}&packageName=${encodeURIComponent(pkg.name)}&departure=${encodeURIComponent(pkg.departuresDate || (pkg as any).departureDate || "")}&makkahHotel=${encodeURIComponent(pkg.makkahHotel || "")}&madinahHotel=${encodeURIComponent(pkg.madinahHotel || "")}&airline=${encodeURIComponent(pkg.airline || "")}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-1 flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-[#2a170e] hover:bg-[#3d2417] text-[11px] font-bold text-amber-200 transition shadow-2xs cursor-pointer"
-                >
-                  <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-                  <span>Lihat Live Web App Itinerary Grup Ini ↗</span>
-                </a>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="pt-2 flex flex-wrap items-center gap-2">
-                <Link
-                  href={`/paket/${encodeURIComponent(pkg.id)}`}
-                  className="flex-1 h-9 rounded-xl bg-brand-cocoa text-xs font-bold text-white hover:brightness-125 transition flex items-center justify-center gap-1.5 min-w-[130px] shadow-2xs"
-                  title="Flyer & HPP, Itinerary, Data Pembayaran, Manifest Jamaah"
-                >
-                  <FolderOpen className="h-3.5 w-3.5" strokeWidth={2} />
-                  <span>Kelola Grup</span>
-                </Link>
-
-                <button
-                  type="button"
-                  onClick={() => setSelectedPkg(pkg)}
-                  className="h-9 px-3 rounded-xl border border-stone-200 bg-stone-50 text-xs font-semibold text-stone-700 hover:bg-stone-100 transition shrink-0"
-                >
-                  Brosur
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleReturnToCalculator(pkg)}
-                  className="h-9 px-3 rounded-xl border border-emerald-300 bg-emerald-50 text-xs font-bold text-emerald-800 hover:bg-emerald-100 transition flex items-center gap-1 shrink-0 cursor-pointer"
-                  title="Return & Edit HPP Paket di Kalkulator HPP"
-                >
-                  <Calculator className="h-3.5 w-3.5 text-emerald-700" />
-                  <span>Edit HPP</span>
-                </button>
-
-                {canEditPackage && (
-                  <button
-                    type="button"
-                    onClick={() => openEditModal(pkg)}
-                    className="h-9 px-3 rounded-xl border border-amber-300 bg-amber-50 text-xs font-bold text-amber-800 hover:bg-amber-100 transition flex items-center gap-1 shrink-0"
-                    title="Edit Quick Meta"
-                  >
-                    <Edit3 className="h-3.5 w-3.5 text-amber-700" />
-                    <span>Quick Edit</span>
-                  </button>
-                )}
-
-                {canDeletePackage && (
-                  <button
-                    type="button"
-                    onClick={() => confirmDeletePackage(pkg)}
-                    className="h-9 px-2.5 rounded-xl border border-rose-200 bg-rose-50 text-xs font-bold text-rose-700 hover:bg-rose-100 hover:border-rose-300 transition flex items-center gap-1 shrink-0"
-                    title="Hapus Paket"
-                  >
-                    <Trash2 className="h-3.5 w-3.5 text-rose-600" />
-                  </button>
-                )}
-
-                <Link
-                  href={`/jamaah?grup=${encodeURIComponent(pkg.name)}`}
-                  className="h-9 px-3 rounded-xl border border-brand-pink/30 bg-rose-50 text-xs font-bold text-brand-pink hover:bg-brand-pink hover:text-white transition flex items-center gap-1.5 shrink-0 shadow-2xs"
-                  title="Akses Database Jamaah Rombongan Ini"
-                >
-                  <Users className="h-3.5 w-3.5" />
-                  <span>Database Jamaah</span>
-                </Link>
-
-                <Link
-                  href="/booking/form"
-                  className="flex-1 h-9 rounded-xl bg-brand-pink text-xs font-semibold text-white shadow-2xs hover:bg-brand-pinkHover transition flex items-center justify-center gap-1 min-w-[120px]"
-                >
-                  <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-                  <span>Daftar / Booking</span>
-                </Link>
-              </div>
-            </article>
-          ))}
+                        <div className="mt-4 flex flex-wrap items-center gap-2">
+                          <Link
+                            href={`/paket/${encodeURIComponent(pkg.id)}`}
+                            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-cocoa px-4 text-sm font-semibold text-white hover:brightness-125 transition"
+                            title="Flyer & HPP, itinerary, pembayaran, manifest"
+                          >
+                            <FolderOpen className="h-4 w-4" strokeWidth={1.75} />
+                            Kelola Grup
+                          </Link>
+                          <Link
+                            href={`/jamaah?grup=${encodeURIComponent(pkg.name)}`}
+                            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 text-sm font-medium text-stone-700 hover:bg-stone-50 transition"
+                          >
+                            <Users className="h-4 w-4 text-stone-500" />
+                            Jamaah
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedPkg(pkg)}
+                            className="inline-flex h-9 items-center rounded-xl border border-stone-200 bg-white px-3 text-sm font-medium text-stone-700 hover:bg-stone-50 transition cursor-pointer"
+                          >
+                            Brosur
+                          </button>
+                          <span className="ml-auto flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleReturnToCalculator(pkg)}
+                              className="grid h-9 w-9 place-items-center rounded-xl text-stone-500 hover:bg-stone-100 hover:text-brand-cocoa transition cursor-pointer"
+                              title="Edit HPP di kalkulator"
+                              aria-label="Edit HPP"
+                            >
+                              <Calculator className="h-4 w-4" />
+                            </button>
+                            {canEditPackage ? (
+                              <button
+                                type="button"
+                                onClick={() => openEditModal(pkg)}
+                                className="grid h-9 w-9 place-items-center rounded-xl text-stone-500 hover:bg-stone-100 hover:text-brand-cocoa transition cursor-pointer"
+                                title="Ubah cepat nama, harga, hotel, poster"
+                                aria-label="Ubah cepat"
+                              >
+                                <Edit3 className="h-4 w-4" />
+                              </button>
+                            ) : null}
+                            {canDeletePackage ? (
+                              <button
+                                type="button"
+                                onClick={() => confirmDeletePackage(pkg)}
+                                className="grid h-9 w-9 place-items-center rounded-xl text-stone-400 hover:bg-rose-50 hover:text-rose-600 transition cursor-pointer"
+                                title="Hapus paket"
+                                aria-label="Hapus paket"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            ) : null}
+                          </span>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             </section>
-            ))}
-          </div>
+          ))}
+        </div>
       )}
 
-      </div>
-
-      {/* ========================================================================= */}
-      {/* 📱 2. MOBILE NATIVE E-COMMERCE LAYOUT (WEARIFY / H&M REFERENSI STYLE BRO) */}
-      {/* ========================================================================= */}
-      <div className="block md:hidden space-y-4">
-        
-        {/* A. Location & Branch Selector Pill (Wearify Header Style) */}
-        <section className="flex items-center justify-between gap-2 bg-white p-3 rounded-2xl border border-stone-200/80 shadow-2xs">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-rose-50 text-brand-pink border border-brand-pink/20">
-              <MapPin className="h-4 w-4" strokeWidth={2} />
-            </span>
-            <div className="min-w-0">
-              <span className="text-[10px] font-bold uppercase text-stone-400 block">Cabang Keberangkatan</span>
-              <p className="text-xs font-extrabold text-stone-900 truncate">Pangkalpinang, Bangka Belitung</p>
-            </div>
-          </div>
-
+      {/* Wiping every package and booking is kept, but out of the way of daily work. */}
+      <details className="rounded-2xl border border-stone-200/70 bg-white px-4 py-3 text-sm text-stone-600">
+        <summary className="cursor-pointer select-none text-stone-500">Pengaturan lanjutan</summary>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="max-w-xl text-xs text-stone-500">
+            Reset Data menghapus <b>semua</b> paket dan booking di database. Tidak bisa dibatalkan.
+          </p>
           <button
             type="button"
-            className="rounded-full bg-stone-900 px-3 py-1 text-[10px] font-black text-white active:scale-95 transition shrink-0"
+            onClick={handleResetAllData}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 text-sm font-medium text-rose-700 hover:bg-rose-50 transition cursor-pointer"
           >
-            Ubah
+            <Trash2 className="h-4 w-4" />
+            Reset Data
           </button>
-        </section>
-
-        {/* B. Full-Width Search Input */}
-        <section className="relative">
-          <div className="flex items-center gap-2 rounded-full border border-stone-200/90 bg-white px-3.5 h-10 shadow-2xs focus-within:border-brand-pink transition">
-            <Search className="h-3.5 w-3.5 text-stone-400 shrink-0" strokeWidth={1.5} />
-            <input
-              type="text"
-              placeholder="Cari paket umrah, hotel, atau maskapai..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-transparent outline-none text-xs font-medium text-stone-900 placeholder:text-stone-400"
-            />
-          </div>
-        </section>
-
-        {/* C. Horizontal Brand / Month Pills (Wearify Category Row) */}
-        <section className="space-y-2">
-          <div className="flex items-center justify-between px-1">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-900">Bulan Keberangkatan</span>
-            <span className="text-[10px] font-bold text-stone-400">{filteredPackages.length} Grup</span>
-          </div>
-
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar scroll-smooth">
-            {(["Semua", "Oktober", "November"] as const).map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setSelectedCategory(cat)}
-                className={`h-8 rounded-full px-4 text-xs font-extrabold whitespace-nowrap transition active:scale-95 ${
-                  selectedCategory === cat
-                    ? "bg-brand-cocoa text-white shadow-xs"
-                    : "bg-white text-stone-600 border border-stone-200/80 hover:bg-stone-50"
-                }`}
-              >
-                {cat === "Semua" ? "Semua Paket" : `Bulan ${cat}`}
-              </button>
-            ))}
-          </div>
-        </section>
-
-        {/* D. 2-COLUMN MOBILE PRODUCT CARD GRID (WEARIFY / H&M E-COMMERCE PRODUCT GRID) */}
-        {monthGroups.map((group) => (
-        <section key={group.key} className="space-y-2">
-          <header className="flex items-center gap-2 px-1 pt-1">
-            <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-brand-cocoa whitespace-nowrap">
-              {group.label}
-            </h2>
-            <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[9px] font-bold text-stone-600">
-              {group.packages.length}
-            </span>
-            <span className="h-px flex-1 bg-stone-200" />
-          </header>
-
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-          {group.packages.map((pkg) => (
-            <article
-              key={pkg.id}
-              className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-stone-200/80 bg-white p-3 shadow-2xs active:bg-stone-50 transition-all duration-200 space-y-2"
-            >
-              {/* Product Poster Preview Container */}
-              <div className="relative aspect-4/3 w-full overflow-hidden rounded-xl bg-stone-100 border border-stone-100 flex items-center justify-center">
-                {pkg.posterImg ? (
-                  <img
-                    src={pkg.posterImg}
-                    alt={pkg.name}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
-                ) : (
-                  <div className="flex flex-col items-center justify-center p-2 text-center text-stone-400">
-                    <Plane className="h-6 w-6 text-stone-300 mb-1" />
-                    <span className="text-[9px] font-bold">El Massa Official</span>
-                  </div>
-                )}
-
-                {/* Kategori grup, bukan klaim penjualan. Label "Bestseller"/
-                    "Populer" sebelumnya ditentukan dari nama bulan pada
-                    kategori, tanpa satu pun angka penjualan di baliknya. */}
-                <span className="absolute left-1.5 top-1.5 max-w-[85%] truncate rounded-full bg-brand-cocoa/90 backdrop-blur-xs px-2 py-0.5 text-[8px] font-black uppercase text-white shadow-xs">
-                  {pkg.category || "Umrah"}
-                </span>
-              </div>
-
-              {/* Sisa seat & durasi. Sebelumnya di sini ada rating bintang
-                  4.9 dari 128 ulasan -- sistem tidak menyimpan ulasan sama
-                  sekali, jadi angkanya murni hiasan. Sisa seat dihitung dari
-                  booking yang benar-benar masuk. */}
-              <div className="flex items-center justify-between text-[9px] font-extrabold">
-                <span className="text-emerald-700">{getRemainingSeats(pkg)} seat tersisa</span>
-                <span className="text-stone-500 font-bold bg-stone-100 px-1.5 py-0.2 rounded">
-                  {pkg.duration}
-                </span>
-              </div>
-
-              {/* Title (Clean 2-Line Clamp) */}
-              <h4 className="text-xs font-extrabold text-stone-900 leading-snug line-clamp-2 min-h-[32px]">
-                {pkg.name}
-              </h4>
-
-              {/* Spec Badges */}
-              <p className="text-[9px] font-bold text-stone-500 truncate flex items-center gap-1">
-                <Clock className="h-2.5 w-2.5 text-stone-400 shrink-0" />
-                <span className="truncate">{pkg.departuresDate}</span>
-              </p>
-
-              {/* Price & DP */}
-              <div className="pt-1 border-t border-stone-100 space-y-0.5">
-                <span className="text-[8px] font-extrabold uppercase text-stone-400 block">Harga All In</span>
-                <p className="text-xs sm:text-sm font-black text-brand-pink leading-none">{pkg.price}</p>
-                <p className="text-[8.5px] font-extrabold text-emerald-700">DP {pkg.dpMinimum}</p>
-              </div>
-
-              {/* Full-Width Touch Action Button */}
-              <div className="pt-1 flex items-center gap-1">
-                <Link
-                  href={`/paket/${encodeURIComponent(pkg.id)}`}
-                  className="flex-1 h-7 rounded-lg bg-brand-cocoa text-[10px] font-bold text-white active:brightness-125 transition flex items-center justify-center"
-                >
-                  Kelola
-                </Link>
-
-                <button
-                  type="button"
-                  onClick={() => setSelectedPkg(pkg)}
-                  className="h-7 px-2 rounded-lg border border-stone-200 bg-stone-50 text-[10px] font-bold text-stone-700 active:bg-stone-100 transition shrink-0"
-                >
-                  Brosur
-                </button>
-
-                {canEditPackage && (
-                  <button
-                    type="button"
-                    onClick={() => openEditModal(pkg)}
-                    className="h-7 px-2 rounded-lg border border-amber-300 bg-amber-50 text-[10px] font-bold text-amber-800 active:bg-amber-100 transition flex items-center gap-0.5 shrink-0"
-                    title="Edit Paket"
-                  >
-                    <Edit3 className="h-2.5 w-2.5" />
-                    <span>Edit</span>
-                  </button>
-                )}
-
-                {canDeletePackage && (
-                  <button
-                    type="button"
-                    onClick={() => confirmDeletePackage(pkg)}
-                    className="h-7 px-1.5 rounded-lg border border-rose-200 bg-rose-50 text-[10px] font-bold text-rose-700 active:bg-rose-100 transition flex items-center shrink-0"
-                    title="Hapus Paket (Khusus Akun Master)"
-                  >
-                    <Trash2 className="h-2.5 w-2.5 text-rose-600" />
-                  </button>
-                )}
-
-                <Link
-                  href={`/jamaah?grup=${encodeURIComponent(pkg.name)}`}
-                  className="h-7 px-2.5 rounded-lg border border-brand-pink/30 bg-rose-50 text-[10px] font-bold text-brand-pink active:bg-brand-pink active:text-white transition flex items-center gap-1 shrink-0"
-                  title="Akses Database Jamaah"
-                >
-                  <Users className="h-3 w-3" />
-                  <span>Jamaah</span>
-                </Link>
-
-                <Link
-                  href="/booking/form"
-                  className="flex-1 h-7 rounded-lg bg-stone-900 text-[10px] font-bold text-white shadow-2xs active:bg-stone-800 transition flex items-center justify-center"
-                >
-                  Booking
-                </Link>
-              </div>
-            </article>
-          ))}
-          </div>
-        </section>
-        ))}
-
-      </div>
+        </div>
+      </details>
 
       {/* 📝 INTERACTIVE DETAIL & BROCHURE MODAL */}
       {selectedPkg && (
