@@ -62,6 +62,19 @@ function priceTextOf(pkg: { numericPrice?: unknown; price?: unknown }) {
   return text && text !== "Rp 0" ? text : "";
 }
 
+/**
+ * The poster to show on a group card, or null when the group only has the
+ * generic default. Mirrors lib/katalog/store: an uploaded (base64) poster is
+ * served by /poster-katalog/poster/<id>, a katalog poster has a 480px thumb.
+ */
+function posterThumbOf(pkg: { id?: string; posterImg?: unknown }) {
+  const value = String(pkg.posterImg ?? "").trim();
+  if (!value || value === "/poster-el-massa.png") return null;
+  if (value.startsWith("data:")) return pkg.id ? `/poster-katalog/poster/${encodeURIComponent(pkg.id)}` : null;
+  if (/^\/poster-katalog\/images\/[^/]+\.webp$/.test(value)) return value.replace("/poster-katalog/images/", "/poster-katalog/images/thumbs/");
+  return value;
+}
+
 function StatusBadge({ status }: { status: string }) {
   const styles: Record<string, { bg: string; border: string; dot: string }> = {
     Lunas: {
@@ -526,85 +539,95 @@ export default function DashboardPage() {
               </button>
             </div>
 
-            <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
               {groupRows.map(({ pkg, jamaah: jamaahInGroup, quota, departed }) => {
                 // Real figures only: an empty group shows 0, an unset quota or price says so.
                 const seatsLeft = quota - jamaahInGroup;
                 const priceText = priceTextOf(pkg);
+                const poster = posterThumbOf(pkg);
+                const dateParts = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(pkg.departureDate ?? ""));
+                const seatTone = seatsLeft <= 0 ? "text-rose-600" : seatsLeft <= 5 ? "text-amber-700" : "text-emerald-700";
 
                 return (
-                  <div
+                  <article
                     key={pkg.id}
-                    className={`group relative flex flex-col justify-between rounded-xl border border-stone-200/80 p-4 transition hover:bg-white hover:border-brand-pink hover:shadow-xs ${departed ? "bg-stone-50/80 opacity-80" : "bg-stone-50/40"}`}
+                    className={`group flex gap-4 rounded-2xl border border-stone-200/80 bg-white p-3.5 transition hover:border-brand-pink/60 hover:shadow-xs ${departed ? "opacity-75" : ""}`}
                   >
-                    <div className="space-y-2.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-xl">🕋</span>
-                        {departed ? (
-                          <span className="rounded-md bg-stone-200/70 px-2 py-0.5 text-[10px] font-bold text-stone-600">Sudah berangkat</span>
-                        ) : (
-                          <span className="rounded-md bg-stone-100 px-2 py-0.5 text-[10px] font-bold text-stone-700 border border-stone-200/60">
-                            {pkg.category || "Umrah Reguler"}
-                          </span>
-                        )}
-                      </div>
-
-                      <div>
-                        <h4 className="font-extrabold text-xs text-brand-cocoa group-hover:text-brand-pink transition line-clamp-2">
-                          {pkg.name}
-                        </h4>
-                        <p className="mt-1 text-[11px] text-stone-500">
-                          {pkg.departureDate ? `Keberangkatan: ${formatDateShortID(pkg.departureDate)}` : "Jadwal Aktif"}
-                          {pkg.duration ? ` · ${pkg.duration}` : ""}
-                        </p>
-                      </div>
-
-                      <div className="rounded-lg bg-white p-2.5 border border-stone-100 space-y-1.5 text-[11px]">
-                        <div className="flex justify-between text-stone-600">
-                          <span className="text-stone-400">Harga Paket:</span>
-                          <span className={priceText ? "font-bold text-brand-cocoa" : "text-stone-400"}>{priceText || "Belum diisi"}</span>
+                    {/* The group's own katalog poster; groups without one show their departure date. */}
+                    <Link
+                      href={`/paket/${encodeURIComponent(pkg.id)}`}
+                      className="relative w-28 shrink-0 self-start overflow-hidden rounded-xl bg-stone-100 aspect-[3/4] sm:w-32"
+                      aria-label={`Buka paket ${pkg.name}`}
+                    >
+                      {poster ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={poster} alt={`Poster ${pkg.name}`} loading="lazy" decoding="async" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+                      ) : (
+                        <div className="flex h-full w-full flex-col items-center justify-center bg-rose-50 text-brand-cocoa">
+                          {dateParts ? (
+                            <>
+                              <span className="text-3xl font-bold leading-none tabular-nums">{Number(dateParts[3])}</span>
+                              <span className="mt-1 text-sm font-semibold uppercase tracking-wide text-brand-pink">
+                                {["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"][Number(dateParts[2]) - 1]}
+                              </span>
+                              <span className="text-xs text-stone-500 tabular-nums">{dateParts[1]}</span>
+                            </>
+                          ) : (
+                            <span className="px-2 text-center text-xs text-stone-500">Tanggal belum diisi</span>
+                          )}
                         </div>
-                        <div className="flex justify-between text-stone-600">
-                          <span className="text-stone-400">Total Jamaah:</span>
-                          <span className="font-bold text-stone-800">{jamaahInGroup} Jamaah</span>
-                        </div>
-                        <div className="flex justify-between text-stone-600">
-                          <span className="text-stone-400">Sisa Seat:</span>
+                      )}
+                      {departed ? (
+                        <span className="absolute inset-x-0 bottom-0 bg-stone-900/70 py-1 text-center text-[11px] font-semibold text-white">Sudah berangkat</span>
+                      ) : null}
+                    </Link>
+
+                    <div className="flex min-w-0 flex-1 flex-col">
+                      {pkg.category && !departed ? (
+                        <span className="mb-1 self-start rounded-md bg-stone-100 px-2 py-0.5 text-[11px] font-semibold text-stone-600">{pkg.category}</span>
+                      ) : null}
+                      <h4 className="line-clamp-2 text-[15px] font-bold leading-snug text-brand-cocoa">{pkg.name}</h4>
+                      <p className="mt-0.5 text-[13px] text-stone-500">
+                        {pkg.departureDate ? formatDateShortID(pkg.departureDate) : "Tanggal belum diisi"}
+                        {pkg.duration ? ` · ${pkg.duration}` : ""}
+                      </p>
+
+                      <p className={`mt-2 text-lg font-bold tabular-nums leading-tight ${priceText ? "text-brand-pink" : "text-sm font-medium text-stone-400"}`}>
+                        {priceText || "Harga belum diisi"}
+                      </p>
+
+                      <div className="mt-2 space-y-1.5">
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-[13px] [&>span]:whitespace-nowrap">
+                          <span className="text-stone-500">{jamaahInGroup} jamaah</span>
                           {departed ? (
-                            <span className="text-stone-500">Sudah berangkat ({jamaahInGroup}/{quota || "—"})</span>
+                            <span className="text-stone-500">{quota ? `${jamaahInGroup}/${quota} berangkat` : ""}</span>
                           ) : quota > 0 ? (
-                            <span className={`font-bold ${seatsLeft <= 0 ? "text-rose-600" : seatsLeft <= 5 ? "text-amber-700" : "text-emerald-700"}`}>
-                              {seatsLeft <= 0 ? `Penuh (${jamaahInGroup}/${quota})` : `${seatsLeft} dari ${quota} Seat`}
+                            <span className={`font-semibold tabular-nums ${seatTone}`}>
+                              {seatsLeft <= 0 ? "Penuh" : `Sisa ${seatsLeft} dari ${quota} seat`}
                             </span>
                           ) : (
                             <span className="text-stone-400">Kuota belum diisi</span>
                           )}
                         </div>
                         {quota > 0 && !departed ? (
-                          <div className="h-1 w-full overflow-hidden rounded-full bg-stone-100" aria-hidden="true">
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-100" aria-hidden="true">
                             <div
                               className={`h-full rounded-full ${seatsLeft <= 0 ? "bg-rose-500" : "bg-brand-pink"}`}
-                              style={{ width: `${Math.min(100, Math.round((jamaahInGroup / quota) * 100))}%` }}
+                              style={{ width: `${Math.max(jamaahInGroup ? 3 : 0, Math.min(100, Math.round((jamaahInGroup / quota) * 100)))}%` }}
                             />
                           </div>
                         ) : null}
-                        {pkg.makkahHotel && (
-                          <div className="flex justify-between text-stone-600 truncate">
-                            <span className="text-stone-400 shrink-0 mr-2">Hotel Makkah:</span>
-                            <span className="truncate font-medium text-stone-700">{pkg.makkahHotel}</span>
-                          </div>
-                        )}
                       </div>
-                    </div>
 
-                    <Link
-                      href={`/jamaah?grup=${encodeURIComponent(pkg.name)}`}
-                      className="mt-3.5 inline-flex items-center justify-between rounded-lg bg-pink-50 hover:bg-brand-pink text-brand-pink hover:text-white px-3 py-2 text-xs font-bold transition shadow-2xs"
-                    >
-                      <span>Akses Database Jamaah</span>
-                      <ChevronRight className="h-4 w-4" />
-                    </Link>
-                  </div>
+                      <Link
+                        href={`/jamaah?grup=${encodeURIComponent(pkg.name)}`}
+                        className="mt-auto inline-flex items-center gap-1 pt-3 text-[13px] font-semibold text-brand-pink hover:underline"
+                      >
+                        Database jamaah
+                        <ChevronRight className="h-4 w-4" />
+                      </Link>
+                    </div>
+                  </article>
                 );
               })}
 
