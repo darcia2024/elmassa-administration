@@ -37,7 +37,7 @@ if (isMain) {
   // 1. Login sekali dengan akun bootstrap (dibuat aplikasi saat staff_users kosong),
   //    lalu ganti namanya jadi akun demo netral.
   await fetch(`${BASE}/api/auth/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "bootstrap@elmassa.test", password: "x" }) });
-  await db.query(`UPDATE staff_users SET name='Admin El Massa', email=$1 WHERE email='azriandri@elmassa.test'`, [DEMO_EMAIL]);
+  await db.query(`UPDATE staff_users SET name='Admin El Massa', email=$1 WHERE email='azriandri@elmassa.com'`, [DEMO_EMAIL]);
   const cookie = await login();
   const ok = (label, r) => console.log(r.status < 300 ? "ok " : "ERR", label, r.status < 300 ? "" : JSON.stringify(r.json).slice(0, 200));
 

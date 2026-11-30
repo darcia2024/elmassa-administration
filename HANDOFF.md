@@ -149,7 +149,7 @@ Catatan:
   offline, build gagal di `next/font` — itu bukan error kode.
 - Turbopack kadang nyangkut nge-cache error parse lama: halaman kelihatan normal
   tapi React nggak hidrasi (tombol nggak bereaksi). Restart dev server.
-- Login default: `azriandri@elmassa.test`. Passwordnya di-seed dari
+- Login default: `azriandri@elmassa.com` (dulu `azriandri@elmassa.test`; di produksi sudah diganti). Passwordnya di-seed dari
   `INITIAL_ADMIN_PASSWORD`, default `admin123` — **harus diganti**.
 
 Cara ngetes API cepat tanpa UI — buka DevTools di halaman aplikasi, lalu:

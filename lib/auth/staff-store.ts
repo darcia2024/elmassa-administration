@@ -73,7 +73,7 @@ export async function ensureStaffTable() {
       [
         randomUUID(),
         "Azriandri",
-        "azriandri@elmassa.test",
+        "azriandri@elmassa.com",
         hashPassword(initialPassword, salt),
         salt,
         "Admin Master",

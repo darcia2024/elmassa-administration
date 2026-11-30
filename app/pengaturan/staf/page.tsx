@@ -132,7 +132,8 @@ export default function StaffAndSubUsersPage() {
       branch: "Pangkalpinang (Bangka)",
       status: "Aktif",
       division: "",
-      password: "admin123",
+      // No shared default: every new account gets its own password (min. 8 characters).
+      password: "",
     });
     setIsModalOpen(true);
   };
