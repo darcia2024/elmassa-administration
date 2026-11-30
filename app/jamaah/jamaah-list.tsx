@@ -76,6 +76,21 @@ function formatIDR(value: number) {
   return `Rp ${Math.round(Number(value) || 0).toLocaleString("id-ID")}`;
 }
 
+// Keys this page used when these choices lived only in the browser; read once to move
+// them into the database, then removed.
+const LEGACY_PROCESS_KEY = "elmassa_doc_process_status";
+const LEGACY_LEADERS_PREFIX = "elmassa_group_leaders_";
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type GroupLeadersForm = { tlName: string; tlPhone: string; muthawwifName: string; muthawwifPhone: string };
+type ServerGroupDoc = { fileName: string; storagePath: string; mimeType: string; sizeBytes: number; uploadedAt: string };
+type ServerGroupData = {
+  group: string;
+  leaders: GroupLeadersForm | null;
+  documents: Partial<Record<"domestic" | "international" | "roomlist", ServerGroupDoc>>;
+  updatedAt: string | null;
+};
+
 /**
  * Dokumen dasar sebuah grup sebelum ada unggahan. Dokumen resmi 04 November
  * (Tiket Garuda 36 Pax, Saudia PNR 7QO8KT, Roomlist 40 Pax) hanya milik grup itu;
@@ -426,28 +441,77 @@ export function JamaahList() {
     }
   }, [grupParam, groupNames]);
 
-  // Dokumen & Paspor Process Status Map per Jamaah
+  // Proses dokumen per jamaah: disimpan di database (dulu hanya di browser staf).
   const [docProcessStatusMap, setDocProcessStatusMap] = useState<Record<string, string>>({});
+  const [saveError, setSaveError] = useState("");
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("elmassa_doc_process_status");
-      if (saved) setDocProcessStatusMap(JSON.parse(saved));
-    } catch {}
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/jamaah/process-status", { cache: "no-store" });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json?.error || "Gagal memuat proses dokumen");
+        let server: Record<string, string> = json.data ?? {};
+        // One-time move of choices that were only ever saved in this browser.
+        let local: Record<string, string> = {};
+        try {
+          local = JSON.parse(localStorage.getItem(LEGACY_PROCESS_KEY) || "{}") ?? {};
+        } catch {}
+        const toMove = Object.entries(local)
+          .filter(([id, status]) => !server[id] && UUID_RE.test(id) && (PROCESS_OPTIONS as readonly string[]).includes(status))
+          .map(([jamaahId, status]) => ({ jamaahId, status }));
+        let moved = true;
+        if (toMove.length) {
+          const up = await fetch("/api/jamaah/process-status", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ items: toMove }),
+          });
+          const upJson = await up.json().catch(() => null);
+          moved = up.ok;
+          if (up.ok && upJson?.data) server = upJson.data;
+        }
+        if (moved) {
+          try {
+            localStorage.removeItem(LEGACY_PROCESS_KEY);
+          } catch {}
+        }
+        if (!cancelled) setDocProcessStatusMap(server);
+      } catch (err) {
+        if (!cancelled) setSaveError(err instanceof Error ? err.message : "Gagal memuat proses dokumen");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const handleDocProcessChange = (jamaahId: string, status: string) => {
-    setDocProcessStatusMap((prev) => {
-      const updated = { ...prev, [jamaahId]: status };
-      try {
-        localStorage.setItem("elmassa_doc_process_status", JSON.stringify(updated));
-      } catch {}
-      return updated;
-    });
+  const handleDocProcessChange = async (jamaahId: string, status: string) => {
+    const before = docProcessStatusMap[jamaahId];
+    setDocProcessStatusMap((prev) => ({ ...prev, [jamaahId]: status }));
+    try {
+      const res = await fetch("/api/jamaah/process-status", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jamaahId, status }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || "Gagal menyimpan proses dokumen");
+      setSaveError("");
+    } catch (err) {
+      setDocProcessStatusMap((prev) => {
+        const next = { ...prev };
+        if (before) next[jamaahId] = before;
+        else delete next[jamaahId];
+        return next;
+      });
+      setSaveError(err instanceof Error ? err.message : "Gagal menyimpan proses dokumen");
+    }
   };
 
-  // Tour Leader & Muthawwif State per Group
-  const [leadersUpdateKey, setLeadersUpdateKey] = useState(0);
+  // Petugas rombongan dan berkas grup per grup, dari database.
+  const [groupData, setGroupData] = useState<Record<string, ServerGroupData>>({});
+  const [isSavingLeaders, setIsSavingLeaders] = useState(false);
   const [isEditLeadersOpen, setIsEditLeadersOpen] = useState(false);
   const [leaderForm, setLeaderForm] = useState({
     tlName: "",
@@ -570,23 +634,9 @@ export function JamaahList() {
       muthawwifPhone: activePackage?.guideWhatsapp || "",
     };
 
-    if (!selectedGroup) return defaults;
-    try {
-      const saved = typeof window !== "undefined" ? localStorage.getItem(`elmassa_group_leaders_${selectedGroup}`) : null;
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed && typeof parsed === "object") {
-          return {
-            tlName: parsed.tlName || defaults.tlName,
-            tlPhone: parsed.tlPhone || defaults.tlPhone,
-            muthawwifName: parsed.muthawwifName || defaults.muthawwifName,
-            muthawwifPhone: parsed.muthawwifPhone || defaults.muthawwifPhone,
-          };
-        }
-      }
-    } catch {}
-    return defaults;
-  }, [selectedGroup, activePackage, leadersUpdateKey]);
+    const saved = selectedGroup ? groupData[selectedGroup]?.leaders : null;
+    return saved ?? defaults;
+  }, [selectedGroup, activePackage, groupData]);
 
   // Document Modals State & Storage (Tiket Domestik, Tiket Saudia, Roomlist 3 Kota)
   const [ticketModal, setTicketModal] = useState<{
@@ -601,81 +651,74 @@ export function JamaahList() {
     type: "domestic" | "international" | "roomlist";
   }>({ isOpen: false, type: "domestic" });
 
-  const [groupDocsState, setGroupDocsState] = useState<
-    Record<
-      string,
-      {
-        domestic?: TicketDocument;
-        international?: TicketDocument;
-        roomlist?: RoomlistDocument;
-      }
-    >
-  >({});
-
+  // Load the selected group's leaders and documents. Leaders that were only ever saved
+  // in this browser are moved to the database once, when the database has none yet.
+  const activePackageId: string = activePackage?.id ? String(activePackage.id) : "";
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("elmassa_group_documents");
-      if (saved) setGroupDocsState(JSON.parse(saved));
-    } catch {}
-  }, []);
-
-  const handleDocumentUploaded = ({
-    fileName,
-    fileUrl,
-    type,
-  }: {
-    fileName: string;
-    fileUrl: string;
-    type: string;
-  }) => {
-    const groupKey = selectedGroup || activePackage?.name || "default";
-    setGroupDocsState((prev) => {
-      const existing = prev[groupKey] || {};
-      const updatedGroup = { ...existing };
-      // A new upload starts from what is on screen for this group (empty for a group
-      // without documents), never from another group's ticket.
-      if (type === "domestic") {
-        updatedGroup.domestic = {
-          ...(existing.domestic || baseDocsFor(groupKey).domestic),
-          hasTicket: true,
-          fileName,
-          fileUrl,
-          uploadedAt: "Baru saja diunggah",
-        };
-      } else if (type === "international") {
-        updatedGroup.international = {
-          ...(existing.international || baseDocsFor(groupKey).international),
-          hasTicket: true,
-          fileName,
-          fileUrl,
-          uploadedAt: "Baru saja diunggah",
-        };
-      } else if (type === "roomlist") {
-        updatedGroup.roomlist = {
-          ...(existing.roomlist || baseDocsFor(groupKey).roomlist),
-          hasRoomlist: true,
-          fileName,
-          fileUrl,
-          uploadedAt: "Baru saja diunggah",
-        };
-      }
-      const updatedAll = { ...prev, [groupKey]: updatedGroup };
+    if (!selectedGroup) return;
+    const group = selectedGroup;
+    let cancelled = false;
+    (async () => {
       try {
-        localStorage.setItem("elmassa_group_documents", JSON.stringify(updatedAll));
-      } catch {}
-      return updatedAll;
-    });
+        const res = await fetch(`/api/jamaah/group-data?group=${encodeURIComponent(group)}`, { cache: "no-store" });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json?.error || "Gagal memuat data grup");
+        let data: ServerGroupData = json.data;
+        const legacyKey = `${LEGACY_LEADERS_PREFIX}${group}`;
+        let legacy: Partial<GroupLeadersForm> | null = null;
+        try {
+          legacy = JSON.parse(localStorage.getItem(legacyKey) || "null");
+        } catch {}
+        const hasLegacy = legacy && Object.values(legacy).some((v) => String(v ?? "").trim());
+        if (!data.leaders && hasLegacy) {
+          const up = await fetch("/api/jamaah/group-data", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ group, packageId: activePackageId || undefined, leaders: legacy }),
+          });
+          const upJson = await up.json().catch(() => null);
+          if (up.ok && upJson?.data) data = upJson.data;
+        }
+        if (data.leaders || !hasLegacy) {
+          try {
+            localStorage.removeItem(legacyKey);
+          } catch {}
+        }
+        if (!cancelled) setGroupData((prev) => ({ ...prev, [group]: data }));
+      } catch (err) {
+        if (!cancelled) setSaveError(err instanceof Error ? err.message : "Gagal memuat data grup");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedGroup, activePackageId]);
+
+  const handleDocumentUploaded = (data: ServerGroupData) => {
+    setGroupData((prev) => ({ ...prev, [data.group]: data }));
   };
 
   const docsGroupKey: string = selectedGroup || activePackage?.name || "default";
   const currentDocs = useMemo(() => {
     const base = baseDocsFor(docsGroupKey);
-    const custom = groupDocsState[docsGroupKey];
-    const domestic: TicketDocument = { ...base.domestic, ...(custom?.domestic || {}) };
-    const international: TicketDocument = { ...base.international, ...(custom?.international || {}) };
-    const roomlist: RoomlistDocument = { ...base.roomlist, ...(custom?.roomlist || {}) };
-    return { domestic, international, roomlist };
-  }, [docsGroupKey, groupDocsState]);
+    const saved = groupData[docsGroupKey]?.documents ?? {};
+    const fileUrl = (type: string) =>
+      `/api/jamaah/group-data/file?group=${encodeURIComponent(docsGroupKey)}&type=${type}`;
+    const asTicket = (type: "domestic" | "international", fallback: TicketDocument): TicketDocument => {
+      const d = saved[type];
+      return d
+        ? { ...fallback, hasTicket: true, fileName: d.fileName, fileUrl: fileUrl(type), uploadedAt: d.uploadedAt }
+        : fallback;
+    };
+    const room = saved.roomlist;
+    return {
+      domestic: asTicket("domestic", base.domestic),
+      international: asTicket("international", base.international),
+      roomlist: room
+        ? { ...base.roomlist, hasRoomlist: true, fileName: room.fileName, fileUrl: fileUrl("roomlist"), uploadedAt: room.uploadedAt }
+        : base.roomlist,
+    };
+  }, [docsGroupKey, groupData]);
 
   // Filtered Jamaah Rows
   const filtered = useMemo(() => {
@@ -723,13 +766,25 @@ export function JamaahList() {
     setIsEditLeadersOpen(true);
   };
 
-  const handleSaveLeaders = () => {
-    if (!selectedGroup) return;
+  const handleSaveLeaders = async () => {
+    if (!selectedGroup || isSavingLeaders) return;
+    setIsSavingLeaders(true);
     try {
-      localStorage.setItem(`elmassa_group_leaders_${selectedGroup}`, JSON.stringify(leaderForm));
-      setLeadersUpdateKey((k) => k + 1);
-    } catch {}
-    setIsEditLeadersOpen(false);
+      const res = await fetch("/api/jamaah/group-data", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ group: selectedGroup, packageId: activePackageId || undefined, leaders: leaderForm }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.error || "Gagal menyimpan petugas");
+      setGroupData((prev) => ({ ...prev, [selectedGroup]: json.data }));
+      setSaveError("");
+      setIsEditLeadersOpen(false);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "Gagal menyimpan petugas");
+    } finally {
+      setIsSavingLeaders(false);
+    }
   };
 
   if (isLoading) {
@@ -1046,6 +1101,15 @@ export function JamaahList() {
     <div className="space-y-5 font-sans">
       {tabs}
 
+      {saveError ? (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-lg bg-rose-50 px-4 py-2.5 text-[13px] text-rose-800">
+          <span>{saveError}</span>
+          <button type="button" onClick={() => setSaveError("")} className="font-medium hover:underline">
+            Tutup
+          </button>
+        </div>
+      ) : null}
+
       {/* ── All groups ── */}
       {viewMode === "group" && selectedGroup === null && (
         <>
@@ -1339,9 +1403,10 @@ export function JamaahList() {
               <button
                 type="button"
                 onClick={handleSaveLeaders}
-                className="h-9 rounded-lg bg-brand-pink px-4 text-[13px] font-semibold text-white hover:bg-brand-pinkHover"
+                disabled={isSavingLeaders}
+                className="h-9 rounded-lg bg-brand-pink px-4 text-[13px] font-semibold text-white hover:bg-brand-pinkHover disabled:opacity-60"
               >
-                Simpan
+                {isSavingLeaders ? "Menyimpan…" : "Simpan"}
               </button>
             </div>
           </div>

@@ -85,6 +85,34 @@ export async function deleteObjects(paths: string[]) {
   }
 }
 
+/**
+ * A one-time URL the browser can PUT a file to directly, so large files (an 8 MB ticket
+ * PDF) do not pass through the serverless function, whose request body is capped at
+ * about 4.5 MB on Vercel. The path is chosen by the server; the URL only allows that path.
+ */
+export async function createSignedUploadUrl(path: string): Promise<string> {
+  const { url, key, bucket } = config();
+  const res = await fetch(`${url}/storage/v1/object/upload/sign/${bucket}/${path.split("/").map(encodeURIComponent).join("/")}`, {
+    method: "POST",
+    headers: { ...authHeaders(key), "x-upsert": "true" },
+  });
+  if (!res.ok) {
+    throw new Error(`Gagal menyiapkan unggahan (${res.status}): ${await res.text()}`);
+  }
+  const body = (await res.json()) as { url?: string };
+  if (!body.url) throw new Error("Storage tidak mengembalikan URL unggahan");
+  return `${url}/storage/v1${body.url}`;
+}
+
+/** Size and type of a stored object, or null when it does not exist. */
+export async function headObject(path: string): Promise<{ size: number; contentType: string } | null> {
+  const { url, key, bucket } = config();
+  const res = await fetch(objectUrl(url, bucket, path), { method: "HEAD", headers: authHeaders(key), cache: "no-store" });
+  if (res.status === 400 || res.status === 404) return null;
+  if (!res.ok) throw new Error(`Berkas tidak bisa dicek di storage (${res.status})`);
+  return { size: Number(res.headers.get("content-length") || 0), contentType: res.headers.get("content-type") || "" };
+}
+
 export function isStorageConfigured() {
   return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
 }

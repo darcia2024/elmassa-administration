@@ -563,16 +563,18 @@ export function ModalUploadDokumen({
   onClose: () => void;
   type: "domestic" | "international" | "roomlist";
   groupName?: string;
-  onSuccess: (info: { fileName: string; fileUrl: string; type: string }) => void;
+  // Receives the group's saved data (leaders and documents) as the server now has it.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  onSuccess: (groupData: any) => void;
 }) {
   const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
   const labels = {
-    domestic: { title: "Unggah tiket domestik", accept: ".pdf", hint: "Berkas PDF tiket feeder." },
-    international: { title: "Unggah tiket internasional", accept: ".pdf", hint: "Berkas PDF tiket internasional." },
-    roomlist: { title: "Unggah roomlist", accept: ".xlsx,.xls,.pdf", hint: "Berkas Excel (.xlsx) atau PDF." },
+    domestic: { title: "Unggah tiket domestik", accept: ".pdf", hint: "Berkas PDF tiket feeder, maksimal 25 MB." },
+    international: { title: "Unggah tiket internasional", accept: ".pdf", hint: "Berkas PDF tiket internasional, maksimal 25 MB." },
+    roomlist: { title: "Unggah roomlist", accept: ".xlsx,.xls,.pdf", hint: "Berkas Excel (.xlsx/.xls) atau PDF, maksimal 25 MB." },
   }[type];
 
   const handleUpload = async (e: React.FormEvent) => {
@@ -584,14 +586,32 @@ export function ModalUploadDokumen({
     setIsUploading(true);
     setErrorMessage("");
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("type", type);
-      formData.append("groupName", groupName || "default");
-      const res = await fetch("/api/documents/upload", { method: "POST", body: formData });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Gagal mengunggah berkas");
-      onSuccess({ fileName: data.fileName, fileUrl: data.url, type });
+      const group = groupName || "default";
+      // 1. Ask the server for a one-time upload URL for this group and type.
+      const signRes = await fetch("/api/jamaah/group-data/file", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ group, type, fileName: file.name, size: file.size }),
+      });
+      const sign = await signRes.json().catch(() => null);
+      if (!signRes.ok) throw new Error(sign?.error || "Gagal menyiapkan unggahan");
+      // 2. Send the file straight to storage (no size cap from the server function).
+      const putRes = await fetch(sign.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": sign.contentType, "x-upsert": "true" },
+        body: file,
+      });
+      if (!putRes.ok) throw new Error(`Unggah ke penyimpanan gagal (${putRes.status})`);
+      // 3. Record it for the group so every staff member sees it.
+      const saveRes = await fetch("/api/jamaah/group-data/file", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ group, type, path: sign.path, fileName: file.name }),
+      });
+      const saved = await saveRes.json().catch(() => null);
+      if (!saveRes.ok) throw new Error(saved?.error || "Gagal menyimpan berkas");
+      onSuccess(saved.data);
+      setFile(null);
       onClose();
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : "Gagal mengunggah berkas");
