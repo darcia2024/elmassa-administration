@@ -17,6 +17,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { ReportNav } from "@/components/report-nav";
 import { exportToCSV } from "@/lib/export-excel";
+import { formatDateShortID } from "@/lib/format/date";
 
 type IncomeRowItem = {
   id: string;
@@ -148,7 +149,7 @@ export default function IncomeReportPage() {
               <WalletCards className="h-4 w-4 text-brand-pink shrink-0" strokeWidth={1.5} />
             </div>
             <p className="mt-1 text-base sm:text-xl font-extrabold text-brand-cocoa">
-              Rp {totalOmzet.toLocaleString("id-ID")}
+              {loading ? "—" : `Rp ${totalOmzet.toLocaleString("id-ID")}`}
             </p>
             <p className="mt-1 text-[10px] sm:text-[11px] text-stone-400 truncate">Harga paket yang disepakati jamaah</p>
           </article>
@@ -159,7 +160,7 @@ export default function IncomeReportPage() {
               <BarChart3 className="h-4 w-4 text-emerald-600 shrink-0" strokeWidth={1.5} />
             </div>
             <p className="mt-1 text-base sm:text-xl font-extrabold text-emerald-700">
-              Rp {totalKasMasuk.toLocaleString("id-ID")}
+              {loading ? "—" : `Rp ${totalKasMasuk.toLocaleString("id-ID")}`}
             </p>
             <p className="mt-1 text-[10px] sm:text-[11px] text-stone-400 truncate">
               {totalOmzet > 0 ? `${String(Math.round((totalKasMasuk / totalOmzet) * 1000) / 10).replace(".", ",")}% dari tagihan` : "Uang jamaah yang sudah masuk"}
@@ -195,7 +196,7 @@ export default function IncomeReportPage() {
               <p className="text-[11px] sm:text-xs font-semibold text-stone-500 truncate">Total Booking</p>
               <Plane className="h-4 w-4 text-sky-600 shrink-0" strokeWidth={1.5} />
             </div>
-            <p className="mt-1 text-lg sm:text-2xl font-bold text-sky-800">{filteredRows.length} Booking</p>
+            <p className="mt-1 text-lg sm:text-2xl font-bold text-sky-800">{loading ? "—" : `${filteredRows.length} Booking`}</p>
             <p className="mt-1 text-[10px] sm:text-[11px] text-stone-400 truncate">Semua booking di semua grup</p>
           </article>
         </section>
@@ -251,8 +252,8 @@ export default function IncomeReportPage() {
                 </div>
 
                 <div className="flex items-center justify-between gap-2 border-t border-stone-100 pt-1 text-[11px] text-stone-500">
-                  <span className="truncate">{r.serviceType}</span>
-                  <span className="shrink-0">{r.date}</span>
+                  <span className="truncate">{r.packageName}</span>
+                  <span className="shrink-0">{formatDateShortID(r.date === "-" ? "" : r.date)}</span>
                 </div>
               </div>
             ))}
@@ -263,11 +264,11 @@ export default function IncomeReportPage() {
               <thead>
                 <tr className="border-b border-stone-200/60 bg-stone-50/70 font-semibold text-stone-500 text-[11px] uppercase tracking-wider">
                   <th className="py-2.5 pl-3 pr-2">ID & Kode</th>
-                  <th className="py-2.5 pr-2">Nama Jamaah / Rombongan</th>
-                  <th className="py-2.5 pr-2">Kategori Paket</th>
+                  <th className="py-2.5 pr-2">Nama Jamaah</th>
+                  <th className="py-2.5 pr-2">Grup</th>
                   <th className="py-2.5 pr-2">Tgl Berangkat</th>
-                  <th className="py-2.5 pr-2">Total Omzet Gross</th>
-                  <th className="py-2.5 pr-2">Kas Terbayar</th>
+                  <th className="py-2.5 pr-2">Tagihan</th>
+                  <th className="py-2.5 pr-2">Terbayar</th>
                   <th className="py-2.5 pr-3 text-right">Status Bayar</th>
                 </tr>
               </thead>
@@ -286,8 +287,8 @@ export default function IncomeReportPage() {
                   <tr key={r.id} className="transition hover:bg-stone-50/60">
                     <td className="py-3 pl-3 pr-2 font-mono font-bold text-brand-cocoa whitespace-nowrap">{r.bookingCode}</td>
                     <td className="py-3 pr-2 font-semibold text-brand-cocoa whitespace-nowrap">{r.customer}</td>
-                    <td className="py-3 pr-2 text-stone-700 whitespace-nowrap">{r.serviceType}</td>
-                    <td className="py-3 pr-2 text-stone-500 whitespace-nowrap">{r.date}</td>
+                    <td className="max-w-[220px] truncate py-3 pr-2 text-stone-700">{r.packageName}</td>
+                    <td className="py-3 pr-2 text-stone-500 whitespace-nowrap">{formatDateShortID(r.date === "-" ? "" : r.date)}</td>
                     <td className="py-3 pr-2 font-bold text-stone-900 whitespace-nowrap">{r.grossDisplay}</td>
                     <td className="py-3 pr-2 font-semibold text-emerald-700 whitespace-nowrap">{r.paidDisplay}</td>
                     <td className="py-3 pr-3 text-right whitespace-nowrap">

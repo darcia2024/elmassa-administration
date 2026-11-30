@@ -6,6 +6,7 @@ import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
 import { ReportNav } from "@/components/report-nav";
 import { exportToCSV } from "@/lib/export-excel";
+import { formatDateShortID } from "@/lib/format/date";
 
 function formatRupiah(value: number) {
   return `Rp ${value.toLocaleString("id-ID")}`;
@@ -77,8 +78,8 @@ export default function TransactionReportPage() {
         <section className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-4">
           <article className="rounded-2xl border border-stone-200/70 bg-white p-3.5 sm:p-5 shadow-2xs">
             <p className="text-[11px] sm:text-xs font-semibold text-stone-500 truncate">Total Transaksi</p>
-            <p className="mt-1 text-lg sm:text-2xl font-bold text-brand-cocoa">{transactions.length}</p>
-            <p className="mt-1 text-[10px] sm:text-[11px] text-stone-400 truncate">Periode operasional</p>
+            <p className="mt-1 text-lg sm:text-2xl font-bold text-brand-cocoa">{loading ? "—" : transactions.length}</p>
+            <p className="mt-1 text-[10px] sm:text-[11px] text-stone-400 truncate">Semua pembayaran jamaah</p>
           </article>
           <article className="rounded-2xl border border-stone-200/70 bg-white p-3.5 sm:p-5 shadow-2xs">
             <div className="flex items-center justify-between gap-1.5">
@@ -86,7 +87,7 @@ export default function TransactionReportPage() {
               <ArrowDownCircle className="h-4 w-4 text-emerald-600 shrink-0" strokeWidth={1.5} />
             </div>
             <p className="mt-1 text-base sm:text-2xl font-bold text-emerald-700">
-              {formatRupiah(totalPemasukan)}
+              {loading ? "—" : formatRupiah(totalPemasukan)}
             </p>
             <p className="mt-1 text-[10px] sm:text-[11px] text-stone-400 truncate">Pembayaran jamaah masuk</p>
           </article>
@@ -103,7 +104,7 @@ export default function TransactionReportPage() {
           <article className="rounded-2xl border border-stone-200/70 bg-white p-3.5 sm:p-5 shadow-2xs">
             <p className="text-[11px] sm:text-xs font-semibold text-stone-500 truncate">Saldo Arus Kas</p>
             <p className="mt-1 text-base sm:text-2xl font-bold text-brand-cocoa">
-              {formatRupiah(totalPemasukan - (pengeluaran ?? 0))}
+              {loading || pengeluaran == null ? "—" : formatRupiah(totalPemasukan - pengeluaran)}
             </p>
             <p className="mt-1 text-[10px] sm:text-[11px] text-stone-400 truncate">Pemasukan dikurangi pengeluaran</p>
           </article>
@@ -118,7 +119,7 @@ export default function TransactionReportPage() {
             </div>
             <button
               onClick={() => {
-                const headers = ["ID Transaksi", "Tanggal", "Tipe", "Kategori", "Kode Booking", "Pelanggan", "Nominal", "Status"];
+                const headers = ["ID Transaksi", "Tanggal", "Tipe", "Metode", "Kode Booking", "Pelanggan", "Nominal", "Status"];
                 const rows = transactions.map((t) => [
                   t.id,
                   t.date,
@@ -166,7 +167,7 @@ export default function TransactionReportPage() {
                     <span className="font-bold text-emerald-700">{trx.amountDisplay}</span>
                   </div>
                   <div className="min-w-0">
-                    <span className="block text-[10px] font-medium text-stone-400">Tipe & Kategori</span>
+                    <span className="block text-[10px] font-medium text-stone-400">Tipe & Metode</span>
                     <span className="block truncate font-bold text-stone-800">{trx.type}</span>
                     <span className="block truncate text-stone-500">{trx.category}</span>
                   </div>
@@ -174,7 +175,7 @@ export default function TransactionReportPage() {
 
                 <div className="flex items-center justify-between gap-2 border-t border-stone-100 pt-1 text-[11px] text-stone-500">
                   <span className="truncate font-mono">{trx.bookingCode}</span>
-                  <span className="shrink-0">{trx.date}</span>
+                  <span className="shrink-0">{formatDateShortID(trx.date)}</span>
                 </div>
               </div>
             ))}
@@ -187,7 +188,7 @@ export default function TransactionReportPage() {
                   <th className="py-2.5 pl-3 pr-2">ID Transaksi</th>
                   <th className="py-2.5 pr-2">Tanggal</th>
                   <th className="py-2.5 pr-2">Tipe</th>
-                  <th className="py-2.5 pr-2">Kategori</th>
+                  <th className="py-2.5 pr-2">Metode</th>
                   <th className="py-2.5 pr-2">Kode Booking</th>
                   <th className="py-2.5 pr-2">Pelanggan</th>
                   <th className="py-2.5 pr-2">Nominal</th>
@@ -208,7 +209,7 @@ export default function TransactionReportPage() {
                 {transactions.map((trx) => (
                   <tr key={trx.id} className="transition hover:bg-stone-50/60">
                     <td className="py-3 pl-3 pr-2 font-mono font-semibold text-brand-cocoa whitespace-nowrap">{trx.id}</td>
-                    <td className="py-3 pr-2 text-stone-500 whitespace-nowrap">{trx.date}</td>
+                    <td className="py-3 pr-2 text-stone-500 whitespace-nowrap">{formatDateShortID(trx.date)}</td>
                     <td className="py-3 pr-2 whitespace-nowrap">
                       <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200/60 bg-emerald-50/80 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
                         {trx.type}

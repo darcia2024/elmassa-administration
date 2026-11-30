@@ -1,6 +1,12 @@
 "use client";
 
 import type { FinanceTotals } from "@/lib/finance/totals";
+
+/** wa.me needs the international form: "0812-3456 789" -> "62812345678 9" without spaces. */
+function waNumber(phone: string) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  return digits.startsWith("0") ? `62${digits.slice(1)}` : digits;
+}
 import {
   AlertTriangle,
   BarChart3,
@@ -20,6 +26,7 @@ import {
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/app-shell";
+import { formatDateShortID } from "@/lib/format/date";
 import { ReportNav } from "@/components/report-nav";
 import { exportToCSV } from "@/lib/export-excel";
 
@@ -172,7 +179,7 @@ export default function ReportsPage() {
               <p className="text-[11px] sm:text-xs font-semibold text-stone-500 truncate">Total Sisa Piutang</p>
               <WalletCards className="h-4 w-4 text-brand-pink shrink-0" strokeWidth={1.5} />
             </div>
-            <p className="mt-1 text-base sm:text-xl font-extrabold text-brand-pink">Rp {totalPiutang.toLocaleString("id-ID")}</p>
+            <p className="mt-1 text-base sm:text-xl font-extrabold text-brand-pink">{loading ? "—" : `Rp ${totalPiutang.toLocaleString("id-ID")}`}</p>
             <p className="mt-1 text-[10px] sm:text-[11px] text-stone-400 truncate">Total tagihan belum terbayar</p>
           </article>
 
@@ -181,7 +188,7 @@ export default function ReportsPage() {
               <p className="text-[11px] sm:text-xs font-semibold text-stone-500 truncate">Jumlah Transaksi Piutang</p>
               <FileText className="h-4 w-4 text-amber-600 shrink-0" strokeWidth={1.5} />
             </div>
-            <p className="mt-1 text-lg sm:text-2xl font-bold text-brand-cocoa">{filteredReceivables.length} Booking</p>
+            <p className="mt-1 text-lg sm:text-2xl font-bold text-brand-cocoa">{loading ? "—" : `${filteredReceivables.length} Booking`}</p>
             <p className="mt-1 text-[10px] sm:text-[11px] text-stone-400 truncate">Sesuai filter tanggal</p>
           </article>
 
@@ -190,7 +197,7 @@ export default function ReportsPage() {
               <p className="text-[11px] sm:text-xs font-semibold text-stone-500 truncate">Prioritas Penagihan Tinggi</p>
               <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" strokeWidth={1.5} />
             </div>
-            <p className="mt-1 text-lg sm:text-2xl font-bold text-rose-600">{countTinggi} Transaksi</p>
+            <p className="mt-1 text-lg sm:text-2xl font-bold text-rose-600">{loading ? "—" : `${countTinggi} Booking`}</p>
             <p className="mt-1 text-[10px] sm:text-[11px] text-stone-400 truncate">Perlu follow-up WhatsApp</p>
           </article>
 
@@ -297,16 +304,16 @@ export default function ReportsPage() {
                   <div className="min-w-0">
                     <span className="block text-[10px] font-medium text-stone-400">Paket & Berangkat</span>
                     <span className="block truncate text-stone-700">{r.packageName}</span>
-                    <span className="block truncate">{r.departureDate}</span>
+                    <span className="block truncate">{formatDateShortID(r.departureDate)}</span>
                   </div>
                   <div className="min-w-0">
                     <span className="block text-[10px] font-medium text-stone-400">Jatuh Tempo</span>
-                    <span className="font-mono text-stone-700">{r.dueDate}</span>
+                    <span className="text-stone-700">{formatDateShortID(r.dueDate === "-" ? "" : r.dueDate, "Belum diatur")}</span>
                   </div>
                 </div>
 
                 <a
-                  href={`https://wa.me/${r.phone}?text=Halo%20${encodeURIComponent(r.customer)},%20kami%20dari%20El%20Massa%20Tour%20mengingatkan%20sisa%20tagihan%20booking%20${r.bookingCode}`}
+                  href={`https://wa.me/${waNumber(r.phone)}?text=Halo%20${encodeURIComponent(r.customer)},%20kami%20dari%20El%20Massa%20Tour%20mengingatkan%20sisa%20tagihan%20booking%20${r.bookingCode}`}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 text-[11px] font-semibold text-emerald-800 transition active:bg-emerald-600 active:text-white"
@@ -350,11 +357,11 @@ export default function ReportsPage() {
                     <td className="py-3 pl-3 pr-2 font-mono font-bold text-brand-cocoa whitespace-nowrap">{r.bookingCode}</td>
                     <td className="py-3 pr-2 font-semibold text-brand-cocoa whitespace-nowrap">{r.customer}</td>
                     <td className="py-3 pr-2 text-stone-700 whitespace-nowrap">{r.packageName}</td>
-                    <td className="py-3 pr-2 text-stone-500 whitespace-nowrap">{r.departureDate}</td>
+                    <td className="py-3 pr-2 text-stone-500 whitespace-nowrap">{formatDateShortID(r.departureDate)}</td>
                     <td className="py-3 pr-2 font-semibold text-stone-800 whitespace-nowrap">{r.totalDisplay}</td>
                     <td className="py-3 pr-2 font-semibold text-emerald-700 whitespace-nowrap">{r.paidDisplay}</td>
                     <td className="py-3 pr-2 font-bold text-rose-600 whitespace-nowrap">{r.remainingDisplay}</td>
-                    <td className="py-3 pr-2 font-mono text-stone-600 whitespace-nowrap">{r.dueDate}</td>
+                    <td className="py-3 pr-2 text-stone-600 whitespace-nowrap">{formatDateShortID(r.dueDate === "-" ? "" : r.dueDate, "Belum diatur")}</td>
                     <td className="py-3 pr-2 whitespace-nowrap">
                       <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusStyles[r.status] || "bg-stone-50 text-stone-700"}`}>
                         {r.status}
@@ -362,7 +369,7 @@ export default function ReportsPage() {
                     </td>
                     <td className="py-3 pr-3 text-right whitespace-nowrap">
                       <a
-                        href={`https://wa.me/${r.phone}?text=Halo%20${encodeURIComponent(r.customer)},%20kami%20dari%20El%20Massa%20Tour%20mengingatkan%20sisa%20tagihan%20booking%20${r.bookingCode}`}
+                        href={`https://wa.me/${waNumber(r.phone)}?text=Halo%20${encodeURIComponent(r.customer)},%20kami%20dari%20El%20Massa%20Tour%20mengingatkan%20sisa%20tagihan%20booking%20${r.bookingCode}`}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-600 hover:text-white transition"

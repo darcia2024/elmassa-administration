@@ -1,7 +1,7 @@
 import { getPool } from "@/lib/db/connection";
 
 /**
- * Pengeluaran, stored in `expenses` â€” the half of "pemasukan & pengeluaran"
+ * Pengeluaran, stored in `expenses` — the half of "pemasukan & pengeluaran"
  * that had no representation anywhere in the system before.
  *
  * Pemasukan is NOT stored here: it is summed from `payments`, the same rows

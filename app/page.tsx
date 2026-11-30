@@ -35,6 +35,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { formatDateShortID } from "@/lib/format/date";
 import { ModalTambahGroup } from "@/components/modal-tambah-group";
 import { formatRupiah } from "@/lib/seed-data/derived";
 
@@ -52,6 +53,14 @@ type DashboardStats = {
   finance?: { jamaah: number; billed: number; paid: number; remaining: number; paidPercent: number };
   revenueBars: { day: string; amount: number; height: number; active: boolean }[];
 };
+
+/** A package's price as staff should read it, or "" when it was never set. Used by every card. */
+function priceTextOf(pkg: { numericPrice?: unknown; price?: unknown }) {
+  const n = Number(pkg.numericPrice) || 0;
+  if (n > 0) return formatRupiah(n);
+  const text = String(pkg.price ?? "");
+  return text && text !== "Rp 0" ? text : "";
+}
 
 function StatusBadge({ status }: { status: string }) {
   const styles: Record<string, { bg: string; border: string; dot: string }> = {
@@ -219,11 +228,36 @@ export default function DashboardPage() {
    * Keduanya sekarang memakai grup yang benar-benar terbit, diurutkan dari
    * keberangkatan terdekat.
    */
-  const paketTerdekat = useMemo(() => {
+  /**
+   * One view of every group, used by the cards, the seat totals, the desktop
+   * list and the phone list alike, so they can never disagree. A group whose
+   * departure date has passed is "sudah berangkat": it no longer counts as
+   * available, and its seats are no longer for sale.
+   */
+  const groupRows = useMemo(() => {
+    const today = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
     return [...publishedPackages]
       .filter((p) => p?.name)
-      .sort((a, b) => String(a.departureDate ?? "").localeCompare(String(b.departureDate ?? "")));
-  }, [publishedPackages]);
+      .map((pkg) => {
+        const jamaah = realBookings
+          .filter((b) => (b.packageId ? b.packageId === pkg.id : b.packageName === pkg.name))
+          .reduce((sum, b) => sum + (Number(b.participants) || 1), 0);
+        const quota = Number(pkg.targetPax) || 0;
+        const date = String(pkg.departureDate ?? "").slice(0, 10);
+        return { pkg, jamaah, quota, seatsLeft: Math.max(quota - jamaah, 0), departed: Boolean(date) && date < today };
+      })
+      .sort((a, b) =>
+        a.departed !== b.departed
+          ? Number(a.departed) - Number(b.departed)
+          : a.departed
+            ? String(b.pkg.departureDate ?? "").localeCompare(String(a.pkg.departureDate ?? ""))
+            : String(a.pkg.departureDate ?? "9999").localeCompare(String(b.pkg.departureDate ?? "9999")),
+      );
+  }, [publishedPackages, realBookings]);
+  const upcomingGroups = groupRows.filter((g) => !g.departed);
+  const departedCount = groupRows.length - upcomingGroups.length;
+
+  const paketTerdekat = useMemo(() => upcomingGroups.map((g) => g.pkg), [upcomingGroups]);
 
   const heroPaket = paketTerdekat[0] ?? null;
 
@@ -267,16 +301,17 @@ export default function DashboardPage() {
   }, []);
 
   const allBookings = useMemo(() => {
+    // Empty fields stay visibly empty; never a made-up code, package, date, price or phone.
     return realBookings.map((b) => ({
-      code: b.code || "BK-908709",
-      customer: b.customer || "Jamaah Terdaftar",
-      packageName: b.packageName || "Umrah Spesial El Massa",
-      departure: b.departure || "30 Sep 2026",
+      code: b.code || "—",
+      customer: b.customer || "Tanpa nama",
+      packageName: b.packageName || "Paket belum dipilih",
+      departure: b.departure || "",
       status: b.status || (b.remainingAmount <= 0 ? "Lunas" : b.paidAmount > 0 ? "DP" : "Belum Bayar"),
-      totalAmount: b.totalDisplay || `Rp ${(b.totalAmount || 33500000).toLocaleString("id-ID")}`,
-      paidAmount: b.paidDisplay || `Rp ${(b.paidAmount || 0).toLocaleString("id-ID")}`,
-      umrahMeStatus: b.umrahMeStatus || "Aktif 🟢",
-      phone: b.phone || "0812-3456-7890",
+      totalAmount: b.totalDisplay || `Rp ${(Number(b.totalAmount) || 0).toLocaleString("id-ID")}`,
+      paidAmount: b.paidDisplay || `Rp ${(Number(b.paidAmount) || 0).toLocaleString("id-ID")}`,
+      umrahMeStatus: b.umrahMeStatus || "Belum aktif",
+      phone: b.phone || "",
       participants: b.participants || 1,
     }));
   }, [realBookings]);
@@ -292,13 +327,14 @@ export default function DashboardPage() {
     });
   }, [allBookings, activeFilter, searchQuery]);
 
-  const totalGrupTersedia = stats?.packageCount ?? publishedPackages.length;
+  const totalGrupTersedia = upcomingGroups.length;
   const totalRev = stats?.totalRevenue ?? 0;
   const finance = stats?.finance;
 
-  const totalBookedSeats = stats?.totalBookedSeats ?? 0;
-  const totalTargetSeats = stats?.totalSeatQuota ?? 0;
-  const totalRemainingSeats = Math.max(0, totalTargetSeats - totalBookedSeats);
+  // Seats for sale: only groups that have not left yet, the same rows the cards below show.
+  const totalBookedSeats = upcomingGroups.reduce((s, g) => s + Math.min(g.jamaah, g.quota || g.jamaah), 0);
+  const totalTargetSeats = upcomingGroups.reduce((s, g) => s + g.quota, 0);
+  const totalRemainingSeats = upcomingGroups.reduce((s, g) => s + g.seatsLeft, 0);
 
   const revenueBars = stats?.revenueBars ?? [
     { day: "Su", amount: 0, height: 10, active: false },
@@ -313,9 +349,9 @@ export default function DashboardPage() {
   const metricsConfig = [
     {
       key: "grup_tersedia",
-      title: "Total Grup Tersedia",
+      title: "Grup Akan Berangkat",
       value: `${totalGrupTersedia} Grup`,
-      subtext: `${totalGrupTersedia} grup aktif di Jadwal Keberangkatan`,
+      subtext: departedCount ? `${departedCount} grup lain sudah berangkat` : "Semua grup belum berangkat",
       trend: "Live",
       icon: Plane,
       iconColor: "text-brand-pink",
@@ -327,9 +363,9 @@ export default function DashboardPage() {
     },
     {
       key: "update_seat",
-      title: "Update Seat",
+      title: "Sisa Seat",
       value: `${totalRemainingSeats} Seat`,
-      subtext: `Sisa seat kuota dari ${totalGrupTersedia} grup paket`,
+      subtext: `dari ${totalTargetSeats} kursi di ${totalGrupTersedia} grup yang akan berangkat`,
       trend: "Ready",
       icon: Armchair,
       iconColor: "text-amber-700",
@@ -344,7 +380,7 @@ export default function DashboardPage() {
       key: "customers",
       title: "Jamaah Terdaftar",
       value: String(finance?.jamaah ?? totalBookedSeats),
-      subtext: `di ${totalGrupTersedia} grup keberangkatan`,
+      subtext: `di ${groupRows.length} grup, termasuk yang sudah berangkat`,
       trend: "Jamaah",
       icon: Users,
       iconColor: "text-emerald-700",
@@ -425,10 +461,6 @@ export default function DashboardPage() {
                           <Icon className="h-4.5 w-4.5" strokeWidth={1.5} />
                         </span>
 
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50/80 px-2.5 py-0.5 rounded-md border border-emerald-200/60">
-                          <TrendingUp className="h-3 w-3" strokeWidth={1.5} />
-                          {stat.trend}
-                        </span>
                       </div>
 
                       <div className="mt-4 space-y-1">
@@ -468,11 +500,16 @@ export default function DashboardPage() {
                     <Layers className="h-4 w-4" />
                   </span>
                   <h2 className="text-base font-extrabold text-brand-cocoa">
-                    Grup Keberangkatan Aktif
+                    Grup Keberangkatan
                   </h2>
                   <span className="rounded-full bg-pink-100 text-pink-700 px-2 py-0.5 text-xs font-bold">
-                    {publishedPackages.length} Grup
+                    {upcomingGroups.length} akan berangkat
                   </span>
+                  {departedCount ? (
+                    <span className="rounded-full bg-stone-100 text-stone-600 px-2 py-0.5 text-xs font-semibold">
+                      {departedCount} sudah berangkat
+                    </span>
+                  ) : null}
                 </div>
                 <p className="mt-1 text-xs text-stone-500">
                   Pilih grup di bawah ini untuk akses langsung ke Database Jamaah masing-masing rombongan, atau buat grup baru.
@@ -490,27 +527,26 @@ export default function DashboardPage() {
             </div>
 
             <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-              {publishedPackages.map((pkg) => {
-                const jamaahInGroup = realBookings
-                  .filter((b) => b.packageId === pkg.id || b.packageName === pkg.name)
-                  .reduce((sum, b) => sum + (Number(b.participants) || 1), 0);
+              {groupRows.map(({ pkg, jamaah: jamaahInGroup, quota, departed }) => {
                 // Real figures only: an empty group shows 0, an unset quota or price says so.
-                const quota = Number(pkg.targetPax) || 0;
                 const seatsLeft = quota - jamaahInGroup;
-                const price = Number(pkg.numericPrice) || 0;
-                const priceText = price > 0 ? formatRupiah(price) : pkg.price && pkg.price !== "Rp 0" ? pkg.price : "";
+                const priceText = priceTextOf(pkg);
 
                 return (
                   <div
                     key={pkg.id}
-                    className="group relative flex flex-col justify-between rounded-xl border border-stone-200/80 bg-stone-50/40 p-4 transition hover:bg-white hover:border-brand-pink hover:shadow-xs"
+                    className={`group relative flex flex-col justify-between rounded-xl border border-stone-200/80 p-4 transition hover:bg-white hover:border-brand-pink hover:shadow-xs ${departed ? "bg-stone-50/80 opacity-80" : "bg-stone-50/40"}`}
                   >
                     <div className="space-y-2.5">
                       <div className="flex items-start justify-between gap-2">
                         <span className="text-xl">🕋</span>
-                        <span className="rounded-md bg-stone-100 px-2 py-0.5 text-[10px] font-bold text-stone-700 border border-stone-200/60">
-                          {pkg.category || "Umrah Reguler"}
-                        </span>
+                        {departed ? (
+                          <span className="rounded-md bg-stone-200/70 px-2 py-0.5 text-[10px] font-bold text-stone-600">Sudah berangkat</span>
+                        ) : (
+                          <span className="rounded-md bg-stone-100 px-2 py-0.5 text-[10px] font-bold text-stone-700 border border-stone-200/60">
+                            {pkg.category || "Umrah Reguler"}
+                          </span>
+                        )}
                       </div>
 
                       <div>
@@ -518,7 +554,7 @@ export default function DashboardPage() {
                           {pkg.name}
                         </h4>
                         <p className="mt-1 text-[11px] text-stone-500">
-                          {pkg.departureDate ? `Keberangkatan: ${pkg.departureDate}` : "Jadwal Aktif"}
+                          {pkg.departureDate ? `Keberangkatan: ${formatDateShortID(pkg.departureDate)}` : "Jadwal Aktif"}
                           {pkg.duration ? ` · ${pkg.duration}` : ""}
                         </p>
                       </div>
@@ -534,7 +570,9 @@ export default function DashboardPage() {
                         </div>
                         <div className="flex justify-between text-stone-600">
                           <span className="text-stone-400">Sisa Seat:</span>
-                          {quota > 0 ? (
+                          {departed ? (
+                            <span className="text-stone-500">Sudah berangkat ({jamaahInGroup}/{quota || "—"})</span>
+                          ) : quota > 0 ? (
                             <span className={`font-bold ${seatsLeft <= 0 ? "text-rose-600" : seatsLeft <= 5 ? "text-amber-700" : "text-emerald-700"}`}>
                               {seatsLeft <= 0 ? `Penuh (${jamaahInGroup}/${quota})` : `${seatsLeft} dari ${quota} Seat`}
                             </span>
@@ -542,7 +580,7 @@ export default function DashboardPage() {
                             <span className="text-stone-400">Kuota belum diisi</span>
                           )}
                         </div>
-                        {quota > 0 ? (
+                        {quota > 0 && !departed ? (
                           <div className="h-1 w-full overflow-hidden rounded-full bg-stone-100" aria-hidden="true">
                             <div
                               className={`h-full rounded-full ${seatsLeft <= 0 ? "bg-rose-500" : "bg-brand-pink"}`}
@@ -606,23 +644,23 @@ export default function DashboardPage() {
               {/* Catalog Cards Row */}
               <article className="rounded-2xl border border-stone-200/70 bg-white p-5 shadow-2xs">
                 <div className="mb-3.5 flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-brand-cocoa">Katalog Paket Wisata Populer</h3>
+                  <h3 className="text-sm font-bold text-brand-cocoa">Paket Terdekat</h3>
                   <Link href="/paket" className="text-xs font-semibold text-brand-pink hover:underline">
                     Lihat Semua
                   </Link>
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-3">
-                  {publishedPackages.length === 0 ? (
+                  {paketTerdekat.length === 0 ? (
                     <div className="col-span-3 py-6 text-center text-xs text-stone-400 font-medium bg-stone-50/50 rounded-xl border border-stone-200/50">
-                      Belum ada paket wisata aktif. Terbitkan paket baru dari{" "}
+                      Belum ada paket yang akan berangkat. Terbitkan paket baru dari{" "}
                       <Link href="/paket/kalkulator" className="text-brand-pink font-semibold underline">
                         Kalkulator HPP
                       </Link>
                       .
                     </div>
                   ) : (
-                    publishedPackages.slice(0, 3).map((pkg, idx) => (
+                    paketTerdekat.slice(0, 3).map((pkg, idx) => (
                       <div key={pkg.id || idx} className="min-w-0 rounded-xl border border-stone-200/60 bg-stone-50/50 p-3 flex flex-col justify-between">
                         <div className="flex items-center gap-2.5">
                           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-rose-50 text-brand-pink border border-brand-pink/20">
@@ -630,12 +668,14 @@ export default function DashboardPage() {
                           </span>
                           <div className="min-w-0">
                             <p className="truncate text-xs font-bold text-brand-cocoa">{pkg.name}</p>
-                            <p className="text-[10px] text-stone-500">{pkg.duration || "9 Hari"} • {pkg.airline || "Garuda"}</p>
+                            <p className="truncate text-[10px] text-stone-500">
+                              {[formatDateShortID(pkg.departureDate, ""), pkg.duration, pkg.airline].filter(Boolean).join(" • ") || "Detail belum diisi"}
+                            </p>
                           </div>
                         </div>
                         <div className="mt-3 flex items-center justify-between border-t border-stone-200/50 pt-2 text-[10px]">
-                          <span className="font-semibold text-emerald-700">{pkg.price || "Rp 0"}</span>
-                          <span className="rounded-md bg-rose-50 px-2 py-0.5 font-medium text-brand-pink">{pkg.category || "Wisata Halal"}</span>
+                          <span className="font-semibold text-emerald-700">{priceTextOf(pkg) || "Harga belum diisi"}</span>
+                          {pkg.category ? <span className="rounded-md bg-rose-50 px-2 py-0.5 font-medium text-brand-pink">{pkg.category}</span> : null}
                         </div>
                       </div>
                     ))
@@ -717,7 +757,7 @@ export default function DashboardPage() {
                               </td>
 
                               <td className="py-3 pr-2 text-stone-500">
-                                {(booking as any).departure || (booking as any).departureLabel || "—"}
+                                {formatDateShortID((booking as any).departure || (booking as any).departureLabel)}
                               </td>
 
                               <td className="py-3 pr-2">
@@ -1007,9 +1047,14 @@ export default function DashboardPage() {
                     ) : null}
 
                     <div className="mt-2 flex items-center justify-between gap-2 border-t border-stone-100 pt-2">
-                      <span className="truncate text-sm font-black text-brand-pink">{paket.price}</span>
+                      <span className="truncate text-sm font-black text-brand-pink">{priceTextOf(paket) || "Harga belum diisi"}</span>
                       <span className="shrink-0 text-[10px] font-bold text-stone-400">
-                        Sisa {Math.max((Number(paket.targetPax) || 0) - realBookings.filter((b) => b.packageId === paket.id).reduce((n, b) => n + (Number(b.participants) || 1), 0), 0)} seat
+                        {(() => {
+                          // The same row the desktop card and the Sisa Seat total use.
+                          const g = groupRows.find((x) => x.pkg.id === paket.id);
+                          if (!g || !g.quota) return "Kuota belum diisi";
+                          return g.seatsLeft ? `Sisa ${g.seatsLeft} dari ${g.quota} seat` : "Penuh";
+                        })()}
                       </span>
                     </div>
                   </Link>

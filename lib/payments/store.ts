@@ -4,7 +4,7 @@ import { amountToWordsIDR } from "@/lib/terbilang";
 /**
  * Payment records, stored in the `payments` table the Drizzle migrations
  * already created. `booking_code` points at `real_bookings.code` (see
- * lib/db/schema.ts) â€” not the unused Drizzle `bookings` table.
+ * lib/db/schema.ts) — not the unused Drizzle `bookings` table.
  *
  * Every payment auto-generates a matching `receipts` row (kuitansi) and
  * keeps `real_bookings.paid_amount` / `remaining_amount` / `status` in step,
@@ -114,7 +114,7 @@ function labelInstallment(index: number, amount: number, totalAmount: number): s
 /**
  * Every jamaah booking in one departure group, each with its own payment
  * timeline. Amounts come straight from `real_bookings`, which lib/payments
- * keeps in step with the `payments` rows on every create/update/delete â€” so
+ * keeps in step with the `payments` rows on every create/update/delete — so
  * the per-row installments here always add up to the paidAmount beside them.
  */
 export async function listGroupPayments(packageId: string): Promise<GroupPaymentRow[]> {
