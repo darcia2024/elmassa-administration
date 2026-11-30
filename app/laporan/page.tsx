@@ -1,5 +1,6 @@
 "use client";
 
+import type { FinanceTotals } from "@/lib/finance/totals";
 import {
   AlertTriangle,
   BarChart3,
@@ -58,7 +59,14 @@ export default function ReportsPage() {
   const [selectedStatus, setSelectedStatus] = useState("Semua Status");
   const [query, setQuery] = useState("");
 
+  const [overall, setOverall] = useState<FinanceTotals | null>(null);
+
   useEffect(() => {
+    fetch("/api/reports/totals", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((json) => setOverall(json.data?.totals ?? null))
+      .catch((e) => console.error(e));
+
     fetch("/api/reports/receivables")
       .then((res) => res.json())
       .then((json) => {
@@ -188,17 +196,15 @@ export default function ReportsPage() {
 
           <article className="rounded-2xl border border-stone-200/70 bg-white p-3.5 sm:p-5 shadow-2xs">
             <div className="flex items-center justify-between gap-1.5">
-              <p className="text-[11px] sm:text-xs font-semibold text-stone-500 truncate">Status Pelunasan</p>
+              <p className="text-[11px] sm:text-xs font-semibold text-stone-500 truncate">Sudah Terbayar</p>
               <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" strokeWidth={1.5} />
             </div>
             <p className="mt-1 text-lg sm:text-2xl font-bold text-emerald-700">
-              {filteredReceivables.length > 0 ? `${(
-                (filteredReceivables.filter((r) => r.remainingAmount === 0).length /
-                  filteredReceivables.length) *
-                100
-              ).toFixed(0)}% Terbayar` : "0% Terbayar"}
+              {overall ? `${String(overall.paidPercent).replace(".", ",")}%` : "—"}
             </p>
-            <p className="mt-1 text-[10px] sm:text-[11px] text-stone-400 truncate">Rata-rata pelunasan rombongan</p>
+            <p className="mt-1 text-[10px] sm:text-[11px] text-stone-400 truncate">
+              {overall ? `Rp ${overall.paid.toLocaleString("id-ID")} dari Rp ${overall.billed.toLocaleString("id-ID")}` : "dari seluruh tagihan"}
+            </p>
           </article>
         </section>
 
@@ -233,9 +239,9 @@ export default function ReportsPage() {
                 onChange={(e) => setSelectedStatus(e.target.value)}
               >
                 <option value="Semua Status">Semua Status</option>
-                <option value="DP">Status DP</option>
                 <option value="Belum Bayar">Belum Bayar</option>
-                <option value="Lunas">Lunas</option>
+                <option value="DP">DP</option>
+                <option value="Sudah 50%">Sudah 50%</option>
               </select>
 
               <label className="flex h-9 w-full items-center gap-2 rounded-xl border border-stone-200 bg-stone-50/70 px-3 text-xs text-stone-500 sm:w-auto">

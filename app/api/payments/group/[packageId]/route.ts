@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getFinanceTotals } from "@/lib/finance/totals";
 import { listGroupPayments } from "@/lib/payments/store";
 
 /**
@@ -9,6 +10,9 @@ import { listGroupPayments } from "@/lib/payments/store";
  * shaped URL would have gated this behind `paket` view -- letting anyone who
  * can browse the catalogue read what every jamaah still owes. Under
  * /api/payments it is gated by `pembayaran`, same as the rest of the money.
+ *
+ * The group totals come from lib/finance/totals, the same calculation every
+ * other report uses, so this page cannot quote a different sisa tagihan.
  */
 
 type RouteProps = {
@@ -19,50 +23,34 @@ type RouteProps = {
 
 export async function GET(_: Request, { params }: RouteProps) {
   const { packageId } = await params;
-  const rows = await listGroupPayments(decodeURIComponent(packageId));
+  const id = decodeURIComponent(packageId);
+  const [rows, { byPackage }] = await Promise.all([listGroupPayments(id), getFinanceTotals()]);
+  const t = byPackage[id];
 
-  const totalBilled = rows.reduce((sum, r) => sum + r.totalAmount, 0);
-  const totalPaid = rows.reduce((sum, r) => sum + r.paidAmount, 0);
-  const totalOutstanding = Math.max(totalBilled - totalPaid, 0);
-  const settled = rows.filter((r) => r.isSettled || (r.totalAmount > 0 && r.paidAmount >= r.totalAmount)).length;
-
-  const countLunas = rows.filter((r) => (r.totalAmount > 0 && r.paidAmount >= r.totalAmount) || (r.paidAmount > 0 && r.remainingAmount <= 0)).length;
-  const count50 = rows.filter((r) => r.totalAmount > 0 && r.paidAmount >= r.totalAmount * 0.5 && r.paidAmount < r.totalAmount && r.remainingAmount > 0).length;
-  const countDp = rows.filter((r) => r.paidAmount > 0 && r.paidAmount < r.totalAmount * 0.5).length;
-  const countBelumBayar = rows.filter((r) => r.paidAmount === 0).length;
-
-  const jamaahLunas = rows
-    .filter((r) => (r.totalAmount > 0 && r.paidAmount >= r.totalAmount) || (r.paidAmount > 0 && r.remainingAmount <= 0))
-    .reduce((sum, r) => sum + r.participants, 0);
-  const jamaah50 = rows
-    .filter((r) => r.totalAmount > 0 && r.paidAmount >= r.totalAmount * 0.5 && r.paidAmount < r.totalAmount && r.remainingAmount > 0)
-    .reduce((sum, r) => sum + r.participants, 0);
-  const jamaahDp = rows
-    .filter((r) => r.paidAmount > 0 && r.paidAmount < r.totalAmount * 0.5)
-    .reduce((sum, r) => sum + r.participants, 0);
-  const jamaahBelumBayar = rows
-    .filter((r) => r.paidAmount === 0)
-    .reduce((sum, r) => sum + r.participants, 0);
+  const countOf = (status: string) => rows.filter((r) => r.status === status).length;
+  const settled = countOf("Lunas");
 
   return NextResponse.json(
     {
       data: rows,
       meta: {
-        bookings: rows.length,
-        jamaah: rows.reduce((sum, r) => sum + r.participants, 0),
-        totalBilled,
-        totalPaid,
-        totalOutstanding,
+        bookings: t?.bookings ?? 0,
+        jamaah: t?.jamaah ?? 0,
+        totalBilled: t?.billed ?? 0,
+        totalPaid: t?.paid ?? 0,
+        totalOutstanding: t?.remaining ?? 0,
+        overpaid: t?.overpaid ?? 0,
+        paidPercent: t?.paidPercent ?? 0,
         settled,
         unsettled: rows.length - settled,
-        countLunas,
-        count50,
-        countDp,
-        countBelumBayar,
-        jamaahLunas,
-        jamaah50,
-        jamaahDp,
-        jamaahBelumBayar,
+        countLunas: settled,
+        count50: countOf("Sudah 50%"),
+        countDp: countOf("DP"),
+        countBelumBayar: rows.length - settled - countOf("Sudah 50%") - countOf("DP"),
+        jamaahLunas: t?.byStatus.Lunas ?? 0,
+        jamaah50: t?.byStatus["Sudah 50%"] ?? 0,
+        jamaahDp: t?.byStatus.DP ?? 0,
+        jamaahBelumBayar: t?.byStatus["Belum Bayar"] ?? 0,
       },
     },
     { headers: { "Cache-Control": "no-store" } },

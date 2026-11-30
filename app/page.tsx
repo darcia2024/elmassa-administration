@@ -49,6 +49,7 @@ type DashboardStats = {
   umrahMeActiveBookingCount: number;
   totalRevenue: number;
   paymentCount: number;
+  finance?: { jamaah: number; billed: number; paid: number; remaining: number; paidPercent: number };
   revenueBars: { day: string; amount: number; height: number; active: boolean }[];
 };
 
@@ -291,17 +292,13 @@ export default function DashboardPage() {
     });
   }, [allBookings, activeFilter, searchQuery]);
 
-  const bookingCount = stats?.bookingCount ?? allBookings.length;
-  const customerCount = stats?.customerCount ?? 0;
   const totalGrupTersedia = stats?.packageCount ?? publishedPackages.length;
   const totalRev = stats?.totalRevenue ?? 0;
+  const finance = stats?.finance;
 
   const totalBookedSeats = stats?.totalBookedSeats ?? 0;
   const totalTargetSeats = stats?.totalSeatQuota ?? 0;
   const totalRemainingSeats = Math.max(0, totalTargetSeats - totalBookedSeats);
-
-  const umrahMeActiveBookingCount = stats?.umrahMeActiveBookingCount ?? 0;
-  const umrahMeActivePercent = bookingCount > 0 ? Math.round((umrahMeActiveBookingCount / bookingCount) * 100) : 0;
 
   const revenueBars = stats?.revenueBars ?? [
     { day: "Su", amount: 0, height: 10, active: false },
@@ -325,6 +322,7 @@ export default function DashboardPage() {
       iconBg: "bg-rose-50/80 border-brand-pink/20",
       solidBar: "bg-brand-pink",
       progress: 100,
+      progressLabel: "",
       href: "/paket",
     },
     {
@@ -338,36 +336,39 @@ export default function DashboardPage() {
       iconBg: "bg-amber-50/80 border-amber-200/60",
       solidBar: "bg-amber-500",
       progress: Math.min(100, Math.round((totalBookedSeats / (totalTargetSeats || 1)) * 100)),
+      progressLabel: "Kursi terisi",
       href: "/paket/seat",
     },
     {
+      // People booked into groups (the same count every report uses), not customer records.
       key: "customers",
       title: "Jamaah Terdaftar",
-      value: String(customerCount),
-      subtext:
-        customerCount > 0
-          ? `${umrahMeActivePercent > 0 ? "🟢 " : ""}${umrahMeActivePercent}% Akun UmrahMe Aktif`
-          : "0 jamaah terdaftar",
-      trend: "UmrahMe",
+      value: String(finance?.jamaah ?? totalBookedSeats),
+      subtext: `di ${totalGrupTersedia} grup keberangkatan`,
+      trend: "Jamaah",
       icon: Users,
       iconColor: "text-emerald-700",
       iconBg: "bg-emerald-50/80 border-emerald-200/60",
       solidBar: "bg-emerald-600",
-      progress: customerCount > 0 ? umrahMeActivePercent : 0,
-      href: "/pelanggan",
+      progress: 0,
+      progressLabel: "",
+      href: "/jamaah",
     },
     {
       key: "revenue",
-      title: "Est. Total Revenue",
-      value: formatRupiah(totalRev),
-      subtext: "Total pembayaran lunas & DP",
-      trend: "Live",
+      title: "Uang Masuk",
+      value: formatRupiah(finance?.paid ?? totalRev),
+      subtext: finance
+        ? `${String(finance.paidPercent).replace(".", ",")}% dari tagihan ${formatRupiah(finance.billed)}`
+        : "Pembayaran jamaah yang sudah masuk",
+      trend: "Keuangan",
       icon: Wallet,
       iconColor: "text-stone-700",
       iconBg: "bg-stone-100 border-stone-200",
       solidBar: "bg-stone-800",
-      progress: totalRev > 0 ? 85 : 0,
-      href: "/pembayaran",
+      progress: finance?.paidPercent ?? 0,
+      progressLabel: "Sudah terbayar",
+      href: "/update-laporan",
     },
   ];
 
@@ -437,18 +438,21 @@ export default function DashboardPage() {
                       </div>
                     </div>
 
-                    <div className="mt-5 pt-3 border-t border-stone-100">
-                      <div className="flex items-center justify-between text-[10px] font-semibold text-stone-400 mb-1.5">
-                        <span>Progres Operasional</span>
-                        <span className="font-bold text-stone-700">{stat.progress}%</span>
+                    {/* A bar only where it measures something, named for what it measures. */}
+                    {stat.progressLabel ? (
+                      <div className="mt-5 pt-3 border-t border-stone-100">
+                        <div className="flex items-center justify-between text-[10px] font-semibold text-stone-400 mb-1.5">
+                          <span>{stat.progressLabel}</span>
+                          <span className="font-bold text-stone-700">{String(stat.progress).replace(".", ",")}%</span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-100">
+                          <div
+                            className={`h-full rounded-full ${stat.solidBar} transition-all duration-500`}
+                            style={{ width: `${stat.progress}%` }}
+                          />
+                        </div>
                       </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-100">
-                        <div
-                          className={`h-full rounded-full ${stat.solidBar} transition-all duration-500`}
-                          style={{ width: `${stat.progress}%` }}
-                        />
-                      </div>
-                    </div>
+                    ) : null}
                   </article>
                 </Link>
               );

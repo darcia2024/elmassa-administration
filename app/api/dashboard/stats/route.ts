@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getPool } from "@/lib/db/connection";
+import { getFinanceTotals } from "@/lib/finance/totals";
 
 /**
  * Aggregated dashboard numbers, computed here rather than fetched client-side
@@ -58,6 +59,10 @@ export async function GET() {
     LIMIT 6;
   `);
 
+  // Headline money and jamaah figures from the shared calculation, so the
+  // dashboard quotes the same numbers as every report page.
+  const { all: finance } = await getFinanceTotals();
+
   const revenueByDay = new Map(revenueLast7Days.rows.map((r) => [r.day, Number(r.total)]));
   const dayLabels = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
   const revenueBars = Array.from({ length: 7 }, (_, i) => {
@@ -81,6 +86,13 @@ export async function GET() {
         totalBookedSeats: bookings.rows[0].totalBookedSeats,
         umrahMeActiveBookingCount: bookings.rows[0].umrahMeActiveCount,
         totalRevenue: Number(revenue.rows[0].total),
+        finance: {
+          jamaah: finance.jamaah,
+          billed: finance.billed,
+          paid: finance.paid,
+          remaining: finance.remaining,
+          paidPercent: finance.paidPercent,
+        },
         paymentCount: revenue.rows[0].count,
         revenueBars: revenueBars.map((b) => ({
           day: b.day,

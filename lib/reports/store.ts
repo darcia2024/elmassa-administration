@@ -1,3 +1,4 @@
+import { normalizePaymentStatus, type PaymentStatus } from "@/lib/finance/totals";
 import { estimateBookingMargin } from "@/lib/reports/margin";
 import { getPool } from "@/lib/db/connection";
 import { todayWIB } from "@/lib/format/date";
@@ -76,17 +77,20 @@ export type IncomeRow = {
   bookingCode: string;
   customer: string;
   packageName: string;
+  /** Booking date (when it was registered). */
   date: string;
+  departureDate: string;
   total: number;
   paid: number;
-  status: "Final / Lunas" | "DP / Parsial" | "Belum Bayar";
+  status: PaymentStatus;
   estimatedCost: number | null;
   estimatedMargin: number | null;
 };
 
 const INCOME_QUERY = `
   SELECT b.code AS "bookingCode", b.customer_name AS "customer", b.package_name AS "packageName",
-    TO_CHAR(b.created_at, 'YYYY-MM-DD') AS "date", b.total_amount AS "total",
+    TO_CHAR(b.created_at, 'YYYY-MM-DD') AS "date",
+    COALESCE(p.departure_date::text, b.departure, '') AS "departureDate", b.total_amount AS "total",
     b.paid_amount AS "paid", b.status, b.participants,
     p.costing_data ->> 'estimatedHppQuadPerPax' AS "hppPerPax"
   FROM real_bookings b
@@ -95,12 +99,6 @@ const INCOME_QUERY = `
   ORDER BY b.created_at DESC;
 `;
 
-function resolveIncomeStatus(status: string): IncomeRow["status"] {
-  if (status === "Lunas") return "Final / Lunas";
-  if (status === "DP") return "DP / Parsial";
-  return "Belum Bayar";
-}
-
 export async function listIncome(): Promise<IncomeRow[]> {
   const res = await getPool().query(INCOME_QUERY);
   return res.rows.map((row) => ({
@@ -108,9 +106,11 @@ export async function listIncome(): Promise<IncomeRow[]> {
     customer: row.customer,
     packageName: row.packageName,
     date: row.date,
+    departureDate: String(row.departureDate || "").slice(0, 10),
     total: Number(row.total),
     paid: Number(row.paid),
-    status: resolveIncomeStatus(row.status),
+    // The same four statuses every page shows ("Sudah 50%" used to read "Belum Bayar" here).
+    status: normalizePaymentStatus(row.status, Number(row.total), Number(row.paid)),
     ...estimateBookingMargin(row.total, row.participants, row.hppPerPax),
   }));
 }

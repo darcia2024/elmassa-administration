@@ -34,8 +34,9 @@ type IncomeRowItem = {
 };
 
 const statusStyles: Record<string, string> = {
-  "Final / Lunas": "bg-emerald-50/80 text-emerald-800 border border-emerald-200/60",
-  "DP / Parsial": "bg-amber-50/80 text-amber-800 border border-amber-200/60",
+  Lunas: "bg-emerald-50/80 text-emerald-800 border border-emerald-200/60",
+  "Sudah 50%": "bg-sky-50/80 text-sky-800 border border-sky-200/60",
+  DP: "bg-amber-50/80 text-amber-800 border border-amber-200/60",
   "Belum Bayar": "bg-rose-50/80 text-rose-700 border border-rose-200/60",
 };
 
@@ -56,7 +57,8 @@ export default function IncomeReportPage() {
             packageName: r.packageName,
             bookingCode: r.bookingCode,
             customer: r.customer,
-            date: r.date,
+            // The table's date column is the group's departure, not the day the booking was entered.
+            date: r.departureDate || "-",
             estimatedMargin: r.estimatedMargin ?? null,
             gross: r.amount,
             grossDisplay: r.amountDisplay,
@@ -115,7 +117,7 @@ export default function IncomeReportPage() {
               <button
                 type="button"
                 onClick={() => {
-                  const headers = ["ID", "Jenis Layanan", "Paket Umrah", "Kode Booking", "Jamaah", "Tgl Transaksi", "Total Omzet", "Realisasi Kas", "Status"];
+                  const headers = ["ID", "Jenis Layanan", "Paket Umrah", "Kode Booking", "Jamaah", "Tgl Berangkat", "Tagihan", "Terbayar", "Status"];
                   const rows = filteredRows.map((r) => [
                     r.id,
                     r.serviceType,
@@ -142,35 +144,50 @@ export default function IncomeReportPage() {
         <section className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-4">
           <article className="rounded-2xl border border-stone-200/70 bg-white p-3.5 sm:p-5 shadow-2xs">
             <div className="flex items-center justify-between gap-1.5">
-              <p className="text-[11px] sm:text-xs font-semibold text-stone-500 truncate">Total Project Omzet</p>
+              <p className="text-[11px] sm:text-xs font-semibold text-stone-500 truncate">Total Tagihan</p>
               <WalletCards className="h-4 w-4 text-brand-pink shrink-0" strokeWidth={1.5} />
             </div>
             <p className="mt-1 text-base sm:text-xl font-extrabold text-brand-cocoa">
               Rp {totalOmzet.toLocaleString("id-ID")}
             </p>
-            <p className="mt-1 text-[10px] sm:text-[11px] text-stone-400 truncate">Total nilai kontrak paket</p>
+            <p className="mt-1 text-[10px] sm:text-[11px] text-stone-400 truncate">Harga paket yang disepakati jamaah</p>
           </article>
 
           <article className="rounded-2xl border border-stone-200/70 bg-white p-3.5 sm:p-5 shadow-2xs">
             <div className="flex items-center justify-between gap-1.5">
-              <p className="text-[11px] sm:text-xs font-semibold text-stone-500 truncate">Kas Masuk (Realisasi)</p>
+              <p className="text-[11px] sm:text-xs font-semibold text-stone-500 truncate">Sudah Terbayar</p>
               <BarChart3 className="h-4 w-4 text-emerald-600 shrink-0" strokeWidth={1.5} />
             </div>
             <p className="mt-1 text-base sm:text-xl font-extrabold text-emerald-700">
               Rp {totalKasMasuk.toLocaleString("id-ID")}
             </p>
-            <p className="mt-1 text-[10px] sm:text-[11px] text-stone-400 truncate">Pemasukan kas terverifikasi</p>
+            <p className="mt-1 text-[10px] sm:text-[11px] text-stone-400 truncate">
+              {totalOmzet > 0 ? `${String(Math.round((totalKasMasuk / totalOmzet) * 1000) / 10).replace(".", ",")}% dari tagihan` : "Uang jamaah yang sudah masuk"}
+            </p>
           </article>
 
           <article className="rounded-2xl border border-stone-200/70 bg-white p-3.5 sm:p-5 shadow-2xs">
             <div className="flex items-center justify-between gap-1.5">
-              <p className="text-[11px] sm:text-xs font-semibold text-stone-500 truncate">Estimasi Gross Margin</p>
+              <p className="text-[11px] sm:text-xs font-semibold text-stone-500 truncate">Perkiraan Laba Kotor</p>
               <TrendingUp className="h-4 w-4 text-brand-pink shrink-0" strokeWidth={1.5} />
             </div>
-            <p className="mt-1 text-xs sm:text-sm font-semibold text-stone-400">
-              {filteredRows.some(r => r.estimatedMargin !== null) ? `Rp ${filteredRows.reduce((sum, r) => sum + (r.estimatedMargin ?? 0), 0).toLocaleString("id-ID")}` : "HPP belum tersedia"}
-            </p>
-            <p className="mt-1 text-[10px] sm:text-[11px] text-stone-400">Estimasi HPP Quad paket terkini. {filteredRows.filter(r => r.estimatedMargin === null).length} booking belum memiliki HPP.</p>
+            {(() => {
+              // Only bookings whose package has an HPP count; the rest are named, never counted as zero cost.
+              const known = filteredRows.filter((r) => r.estimatedMargin !== null);
+              const missing = filteredRows.length - known.length;
+              return (
+                <>
+                  <p className="mt-1 text-base sm:text-xl font-extrabold text-brand-cocoa">
+                    {known.length ? `Rp ${known.reduce((sum, r) => sum + (r.estimatedMargin ?? 0), 0).toLocaleString("id-ID")}` : "HPP belum diisi"}
+                  </p>
+                  <p className="mt-1 text-[10px] sm:text-[11px] text-stone-400">
+                    {known.length
+                      ? `Dari ${known.length} booking yang paketnya punya HPP.${missing ? ` ${missing} booking lain belum punya HPP, jadi belum ikut dihitung.` : ""}`
+                      : "Isi HPP di kalkulator paket supaya laba bisa dihitung."}
+                  </p>
+                </>
+              );
+            })()}
           </article>
 
           <article className="rounded-2xl border border-stone-200/70 bg-white p-3.5 sm:p-5 shadow-2xs">
@@ -179,7 +196,7 @@ export default function IncomeReportPage() {
               <Plane className="h-4 w-4 text-sky-600 shrink-0" strokeWidth={1.5} />
             </div>
             <p className="mt-1 text-lg sm:text-2xl font-bold text-sky-800">{filteredRows.length} Booking</p>
-            <p className="mt-1 text-[10px] sm:text-[11px] text-stone-400 truncate">Periode real operasional</p>
+            <p className="mt-1 text-[10px] sm:text-[11px] text-stone-400 truncate">Semua booking di semua grup</p>
           </article>
         </section>
 

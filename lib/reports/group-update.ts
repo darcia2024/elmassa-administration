@@ -1,4 +1,5 @@
 import { getPool } from "@/lib/db/connection";
+import { getFinanceTotals } from "@/lib/finance/totals";
 
 /**
  * "Update laporan": one row per departure group that has bookings, plus every
@@ -46,15 +47,12 @@ const GROUPS_QUERY = `
     p.id AS "packageId", p.name, COALESCE(p.departure_date::text, '') AS "departureDate",
     COALESCE(p.target_pax, 0)::int AS quota, COALESCE(p.numeric_price, 0)::bigint AS price,
     NULLIF(p.costing_data ->> 'estimatedHppQuadPerPax', '')::numeric::bigint AS hpp,
-    COUNT(b.code)::int AS jamaah,
-    COALESCE(SUM(b.total_amount), 0)::bigint AS billed,
-    COALESCE(SUM(b.paid_amount), 0)::bigint AS paid,
-    COALESCE(SUM(b.remaining_amount), 0)::bigint AS remaining,
-    COUNT(*) FILTER (WHERE b.status = 'Lunas' AND b.total_amount > 0)::int AS lunas,
-    COUNT(*) FILTER (WHERE b.status = 'Sudah 50%')::int AS half,
-    COUNT(*) FILTER (WHERE b.status = 'DP')::int AS dp,
-    COUNT(*) FILTER (WHERE b.status = 'Belum Bayar' AND b.total_amount > 0)::int AS unpaid,
-    COUNT(*) FILTER (WHERE b.total_amount <= 0)::int AS "zeroBill",
+    -- Status counts are people (participants), like every other jamaah count.
+    COALESCE(SUM(COALESCE(b.participants, 1)) FILTER (WHERE b.status = 'Lunas' AND b.total_amount > 0), 0)::int AS lunas,
+    COALESCE(SUM(COALESCE(b.participants, 1)) FILTER (WHERE b.status = 'Sudah 50%'), 0)::int AS half,
+    COALESCE(SUM(COALESCE(b.participants, 1)) FILTER (WHERE b.status = 'DP'), 0)::int AS dp,
+    COALESCE(SUM(COALESCE(b.participants, 1)) FILTER (WHERE b.status NOT IN ('Lunas', 'Sudah 50%', 'DP') AND b.total_amount > 0), 0)::int AS unpaid,
+    COALESCE(SUM(COALESCE(b.participants, 1)) FILTER (WHERE b.total_amount <= 0), 0)::int AS "zeroBill",
     (SELECT COUNT(*)::int FROM payments y JOIN real_bookings b2 ON b2.code = y.booking_code WHERE b2.package_id = p.id) AS payments,
     (SELECT COUNT(*)::int FROM participants pa JOIN real_bookings b2 ON b2.code = pa.booking_code
        JOIN jamaah_profiles pr ON pr.id = pa.jamaah_id WHERE b2.package_id = p.id AND pr.notes LIKE '%PERLU DICEK%') AS "needsCheck",
@@ -93,16 +91,22 @@ function cleanReason(notes: string) {
 
 export async function getGroupUpdateReport() {
   const pool = getPool();
-  const [groups, checks] = await Promise.all([pool.query(GROUPS_QUERY), pool.query(CHECK_QUERY)]);
+  const [groups, checks, finance] = await Promise.all([pool.query(GROUPS_QUERY), pool.query(CHECK_QUERY), getFinanceTotals()]);
 
-  const groupRows: GroupSummary[] = groups.rows.map((r) => ({
-    ...r,
-    price: Number(r.price),
-    hpp: r.hpp == null ? null : Number(r.hpp),
-    billed: Number(r.billed),
-    paid: Number(r.paid),
-    remaining: Number(r.remaining),
-  }));
+  // Money, jamaah and status counts come from lib/finance/totals, the same
+  // calculation as every other report; this query adds only what is specific here.
+  const groupRows: GroupSummary[] = groups.rows.map((r) => {
+    const f = finance.byPackage[r.packageId];
+    return {
+      ...r,
+      price: Number(r.price),
+      hpp: r.hpp == null ? null : Number(r.hpp),
+      jamaah: f?.jamaah ?? 0,
+      billed: f?.billed ?? 0,
+      paid: f?.paid ?? 0,
+      remaining: f?.remaining ?? 0,
+    };
+  });
 
   const checkRows: CheckRow[] = checks.rows.map((r) => {
     const billed = Number(r.billed), paid = Number(r.paid);
@@ -121,18 +125,18 @@ export async function getGroupUpdateReport() {
   });
 
   const sum = (k: keyof GroupSummary) => groupRows.reduce((s, g) => s + Number(g[k] ?? 0), 0);
-  const billed = sum("billed"), paid = sum("paid");
+  const all = finance.all;
   return {
     groups: groupRows,
     checks: checkRows,
     totals: {
       groups: groupRows.length,
-      jamaah: sum("jamaah"),
-      billed,
-      paid,
-      remaining: sum("remaining"),
+      jamaah: all.jamaah,
+      billed: all.billed,
+      paid: all.paid,
+      remaining: all.remaining,
       needsCheck: sum("needsCheck"),
-      paidPercent: billed ? Math.round((paid / billed) * 1000) / 10 : 0,
+      paidPercent: all.paidPercent,
     },
     generatedAt: new Date().toISOString(),
   };

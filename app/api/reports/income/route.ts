@@ -29,6 +29,7 @@ export async function GET(request: NextRequest) {
       packageName: item.packageName,
       serviceType: "Umrah",
       date: item.date,
+      departureDate: item.departureDate,
       amount: item.total,
       amountDisplay: formatRupiah(item.total),
       paid: item.paid,

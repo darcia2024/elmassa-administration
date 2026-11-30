@@ -138,163 +138,6 @@ export const POS_PENGELUARAN_BANG_AZRI = [
   },
 ] as const;
 
-// Default Expenses untuk grup yang belum input manual
-const DEFAULT_EXPENSES_04NOV: ExpenseRecord[] = [
-  {
-    id: "exp-01",
-    date: "2026-10-15",
-    category: "Tiket Pesawat (Domestik)",
-    description: "Tiket Garuda Indonesia PGK-CGK PP Feeder (36 Pax)",
-    amount: 93600000,
-    method: "Transfer BCA",
-    referenceNumber: "GARUDA-04NOV-36",
-    packageId: "",
-    packageName: "UMRAH REGULER 04 NOVEMBER 2026",
-    recordedBy: "Staff Keuangan",
-    notes: "Sudah issued e-ticket Garuda via PNR",
-    createdAt: "2026-10-15T10:00:00Z",
-  },
-  {
-    id: "exp-02",
-    date: "2026-10-16",
-    category: "Tiket Pesawat (Internasional)",
-    description: "Tiket Saudia Airlines SV 817/826 CGK-JED PP (36 Pax Confirmed PNR: 7QO8KT)",
-    amount: 540000000,
-    method: "Transfer Mandiri",
-    referenceNumber: "PNR-7QO8KT",
-    packageId: "",
-    packageName: "UMRAH REGULER 04 NOVEMBER 2026",
-    recordedBy: "Staff Keuangan",
-    notes: "Pelunasan blok seat Saudia Airlines",
-    createdAt: "2026-10-16T11:00:00Z",
-  },
-  {
-    id: "exp-03",
-    date: "2026-10-18",
-    category: "Akomodasi (Hotel Mekkah)",
-    description: "Grand Al Massa Hotel Makkah (40 Pax 3 Malam)",
-    amount: 140000000,
-    method: "Transfer SAR Bank Al Rajhi",
-    referenceNumber: "VOUCHER-MAK-01",
-    packageId: "",
-    packageName: "UMRAH REGULER 04 NOVEMBER 2026",
-    recordedBy: "Staff Keuangan",
-    notes: "DP 100% konfirmasi kamar hotel",
-    createdAt: "2026-10-18T14:00:00Z",
-  },
-  {
-    id: "exp-04",
-    date: "2026-10-18",
-    category: "Akomodasi (Hotel Madinah)",
-    description: "Daar El Naeem Hotel Madinah (40 Pax 3 Malam)",
-    amount: 110000000,
-    method: "Transfer SAR",
-    referenceNumber: "VOUCHER-MAD-01",
-    packageId: "",
-    packageName: "UMRAH REGULER 04 NOVEMBER 2026",
-    recordedBy: "Staff Keuangan",
-    notes: "Booking terkonfirmasi",
-    createdAt: "2026-10-18T14:30:00Z",
-  },
-  {
-    id: "exp-05",
-    date: "2026-10-20",
-    category: "Akomodasi (Hotel Jakarta)",
-    description: "Hotel Transit Bandara Soekarno-Hatta (40 Pax Transit H-1)",
-    amount: 18000000,
-    method: "Transfer BCA",
-    referenceNumber: "CGK-TRANSIT-40",
-    packageId: "",
-    packageName: "UMRAH REGULER 04 NOVEMBER 2026",
-    recordedBy: "Staff Keuangan",
-    notes: "Transit istirahat sebelum flight SV 817",
-    createdAt: "2026-10-20T09:00:00Z",
-  },
-  {
-    id: "exp-06",
-    date: "2026-10-19",
-    category: "Perlengkapan Umrah",
-    description: "Pengadaan Koper Fiber 24 Inch, Mukena/Kain Ihram, Tas Paspor, Seragam Batik (40 Set)",
-    amount: 32000000,
-    method: "Transfer BSI",
-    referenceNumber: "KPR-ELMASSA-04N",
-    packageId: "",
-    packageName: "UMRAH REGULER 04 NOVEMBER 2026",
-    recordedBy: "Logistik",
-    notes: "Barang sudah tiba di kantor Pangkalpinang",
-    createdAt: "2026-10-19T10:00:00Z",
-  },
-  {
-    id: "exp-07",
-    date: "2026-10-21",
-    category: "Manasik Offline",
-    description: "Sewa Ballroom Hotel Manasik, Konsumsi Prasmanan 40 Pax + Pendamping, Buku Panduan Doa",
-    amount: 12500000,
-    method: "Kas Tunai",
-    referenceNumber: "MNSK-04NOV",
-    packageId: "",
-    packageName: "UMRAH REGULER 04 NOVEMBER 2026",
-    recordedBy: "Staff Operasional",
-    notes: "Manasik H-7 sebelum keberangkatan",
-    createdAt: "2026-10-21T15:00:00Z",
-  },
-  {
-    id: "exp-08",
-    date: "2026-10-20",
-    category: "Fee Marketing",
-    description: "Komisi Penjualan Agen Mitra & Referral 40 Pax",
-    amount: 40000000,
-    method: "Transfer BCA",
-    referenceNumber: "FEE-MKT-04NOV",
-    packageId: "",
-    packageName: "UMRAH REGULER 04 NOVEMBER 2026",
-    recordedBy: "Kasir",
-    notes: "Rata-rata Rp 1.000.000 / jamaah",
-    createdAt: "2026-10-20T16:00:00Z",
-  },
-  {
-    id: "exp-09",
-    date: "2026-10-21",
-    category: "Operasional Kantor",
-    description: "Handling Bandara Depati Amir PGK, Banner, ID Card, dan Snack Box Bandara",
-    amount: 6500000,
-    method: "Kas Tunai",
-    referenceNumber: "OPS-PGK-04N",
-    packageId: "",
-    packageName: "UMRAH REGULER 04 NOVEMBER 2026",
-    recordedBy: "Staff Lapangan",
-    notes: "Pelepasan jamaah di bandara",
-    createdAt: "2026-10-21T16:30:00Z",
-  },
-  {
-    id: "exp-10",
-    date: "2026-10-21",
-    category: "Operasional Saudi",
-    description: "Handling Bandara Jeddah, Bus Eksekutif Saudi 40 Pax, Muthawwif Lokal, Ziarah Makkah-Madinah",
-    amount: 68000000,
-    method: "Transfer Muassasah SAR",
-    referenceNumber: "SAUDI-BUS-04N",
-    packageId: "",
-    packageName: "UMRAH REGULER 04 NOVEMBER 2026",
-    recordedBy: "Staff Keuangan",
-    notes: "Full handling service selama di Tanah Suci",
-    createdAt: "2026-10-21T17:00:00Z",
-  },
-  {
-    id: "exp-11",
-    date: "2026-10-21",
-    category: "Biaya Lainnya",
-    description: "Penerbitan E-Visa Umrah Kemenag/MoFA, Asuransi Perjalanan Takaful, & Biaya Tak Terduga",
-    amount: 38400000,
-    method: "Transfer BSI",
-    referenceNumber: "VISA-INS-04N",
-    packageId: "",
-    packageName: "UMRAH REGULER 04 NOVEMBER 2026",
-    recordedBy: "Staff Visa",
-    notes: "Visa 40 pax approved",
-    createdAt: "2026-10-21T17:30:00Z",
-  },
-];
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 
@@ -422,12 +265,9 @@ export function RekapGrup() {
       if (cancelled) return;
       setGroupPayments(payments);
 
-      // Jika belum ada pengeluaran di database, gunakan default dataset 04 Nov agar owner langsung melihat angka riil
-      if (expenses.length === 0) {
-        setGroupExpenses(DEFAULT_EXPENSES_04NOV);
-      } else {
-        setGroupExpenses(expenses);
-      }
+      // Only what was really recorded. A group with no expenses yet shows none,
+      // never an example list that would read as real money spent.
+      setGroupExpenses(expenses);
       setLoadingGroupDetail(false);
     });
 
@@ -453,26 +293,29 @@ export function RekapGrup() {
     );
   }, [rows]);
 
-  const percentPelunasanGlobal = grand.billed > 0 ? Math.round((grand.paid / grand.billed) * 100) : 0;
-  const percentBelumLunasGlobal = 100 - percentPelunasanGlobal;
+  // One decimal, the same rounding every other report uses (82,6%).
+  const percentPelunasanGlobal = grand.billed > 0 ? Math.round((grand.paid / grand.billed) * 1000) / 10 : 0;
+  const percentBelumLunasGlobal = Math.round((100 - percentPelunasanGlobal) * 10) / 10;
 
   // Selected Group Calculated Totals
   const currentGroupTotals = useMemo(() => {
     if (!selectedGroup) return null;
-    const billed = selectedGroup.totals?.totalBilled ?? 1400000000;
-    const paid = selectedGroup.totals?.totalPaid ?? 1155000000;
-    const outstanding = selectedGroup.totals?.totalOutstanding ?? Math.max(0, billed - paid);
-    const jamaahCount = selectedGroup.totals?.jamaah ?? selectedGroup.targetPax ?? 40;
-    const lunasCount = selectedGroup.totals?.jamaahLunas ?? selectedGroup.totals?.countLunas ?? 22;
-    const belumLunasCount = Math.max(0, jamaahCount - lunasCount);
+    // No stand-in figures: a group whose totals failed to load shows zeros, not example money.
+    const billed = selectedGroup.totals?.totalBilled ?? 0;
+    const paid = selectedGroup.totals?.totalPaid ?? 0;
+    const outstanding = selectedGroup.totals?.totalOutstanding ?? 0;
+    const jamaahCount = selectedGroup.totals?.jamaah ?? 0;
+    // The filter chips filter booking rows, so they count booking rows.
+    const lunasCount = groupPayments.filter((r) => r.status === "Lunas").length;
+    const belumLunasCount = groupPayments.length - lunasCount;
 
-    const percentLunas = billed > 0 ? Math.round((paid / billed) * 100) : 0;
-    const percentBelum = 100 - percentLunas;
+    const percentLunas = billed > 0 ? Math.round((paid / billed) * 1000) / 10 : 0;
+    const percentBelum = Math.round((100 - percentLunas) * 10) / 10;
 
-    // Total Pengeluaran Grup
+    // Money in minus expenses recorded so far. This is the group's cash position,
+    // not its profit: costs not yet recorded (tickets, hotels) are missing from it.
     const totalPengeluaran = groupExpenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
     const labaBersih = paid - totalPengeluaran;
-    const profitMargin = paid > 0 ? Math.round((labaBersih / paid) * 100) : 0;
 
     return {
       billed,
@@ -485,9 +328,8 @@ export function RekapGrup() {
       percentBelum,
       totalPengeluaran,
       labaBersih,
-      profitMargin,
     };
-  }, [selectedGroup, groupExpenses]);
+  }, [selectedGroup, groupExpenses, groupPayments]);
 
   // Breakdown 8 Pos Pengeluaran Bang Azri untuk grup aktif
   const expenseByCategory = useMemo(() => {
@@ -948,19 +790,19 @@ export function RekapGrup() {
             </div>
             <div class="kpi-col">
               <div class="kpi-lbl">Total Pemasukan (Terhimpun)</div>
-              <div class="kpi-val green">${formatIDR(currentGroupTotals.paid)} (${currentGroupTotals.percentLunas}%)</div>
+              <div class="kpi-val green">${formatIDR(currentGroupTotals.paid)} (${String(currentGroupTotals.percentLunas).replace(".", ",")}%)</div>
             </div>
             <div class="kpi-col">
               <div class="kpi-lbl">Sisa Tagihan (Piutang)</div>
-              <div class="kpi-val red">${formatIDR(currentGroupTotals.outstanding)} (${currentGroupTotals.percentBelum}%)</div>
+              <div class="kpi-val red">${formatIDR(currentGroupTotals.outstanding)} (${String(currentGroupTotals.percentBelum).replace(".", ",")}%)</div>
             </div>
             <div class="kpi-col">
-              <div class="kpi-lbl">Total Pengeluaran (8 Pos)</div>
+              <div class="kpi-lbl">Pengeluaran Tercatat (8 Pos)</div>
               <div class="kpi-val red">${formatIDR(currentGroupTotals.totalPengeluaran)}</div>
             </div>
             <div class="kpi-col">
-              <div class="kpi-lbl">Laba Bersih Rombongan</div>
-              <div class="kpi-val green">${formatIDR(currentGroupTotals.labaBersih)} (Margin ${currentGroupTotals.profitMargin}%)</div>
+              <div class="kpi-lbl">Saldo Kas Grup (bukan laba)</div>
+              <div class="kpi-val green">${formatIDR(currentGroupTotals.labaBersih)}</div>
             </div>
           </div>
 
@@ -1132,10 +974,7 @@ export function RekapGrup() {
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <span className="rounded-md bg-pink-100 px-2 py-0.5 text-[10px] font-black uppercase text-brand-pink">
-              Sistem Keuangan & Laba Rugi
-            </span>
-            <span className="rounded-md bg-stone-100 px-2 py-0.5 text-[10px] font-bold text-stone-600">
-              Pola Group-First
+              Keuangan per Grup
             </span>
           </div>
           <h1 className="text-base sm:text-lg font-black text-brand-cocoa mt-1 flex items-center gap-2">
@@ -1143,7 +982,7 @@ export function RekapGrup() {
             <span>Rekapitulasi Keuangan & Arus Kas Rombongan</span>
           </h1>
           <p className="text-xs text-stone-500 mt-0.5">
-            Pengawasan pemasukan DP/cicilan per rekening, 8 pos pengeluaran HPP, dan analisis laba rugi per rombongan.
+            Uang masuk per jamaah (DP dan cicilan), pengeluaran yang dicatat per pos, dan saldo kas tiap rombongan.
           </p>
         </div>
 
@@ -1221,10 +1060,10 @@ export function RekapGrup() {
           </div>
           <div className="mt-1 flex items-baseline gap-2">
             <p className="text-base sm:text-lg font-black leading-tight text-indigo-950">
-              {percentPelunasanGlobal}%
+              {String(percentPelunasanGlobal).replace(".", ",")}%
             </p>
             <span className="text-[10px] font-bold text-rose-600">
-              ({percentBelumLunasGlobal}% Sisa Tagihan)
+              ({String(percentBelumLunasGlobal).replace(".", ",")}% Sisa Tagihan)
             </span>
           </div>
           <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-stone-100">
@@ -1260,7 +1099,7 @@ export function RekapGrup() {
             {grand.jamaah} <span className="text-xs font-semibold text-stone-500">/ {grand.targetPax} Seat</span>
           </p>
           <p className="mt-1 text-[10px] text-emerald-700 font-bold">
-            ✓ {grand.lunas} Jamaah Lunas Sepenuhnya (100%)
+            ✓ {grand.lunas} jamaah sudah lunas
           </p>
         </article>
       </section>
@@ -1463,7 +1302,7 @@ export function RekapGrup() {
                 <span className="font-black text-rose-900">{formatIDR(currentGroupTotals.totalPengeluaran)}</span>
               </div>
               <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-left text-xs">
-                <span className="text-[10px] uppercase font-bold text-indigo-800 block">Laba Bersih</span>
+                <span className="text-[10px] uppercase font-bold text-indigo-800 block">Saldo Kas Grup</span>
                 <span className="font-black text-indigo-900">{formatIDR(currentGroupTotals.labaBersih)}</span>
               </div>
             </div>
@@ -1483,7 +1322,7 @@ export function RekapGrup() {
               <ArrowDownRight className="h-4 w-4" />
               <span>1. Pemasukan & Rekap Jamaah (DP & Cicilan)</span>
               <span className="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.2 text-[10px]">
-                {currentGroupTotals.percentLunas}% Lunas
+                {String(currentGroupTotals.percentLunas).replace(".", ",")}% terbayar
               </span>
             </button>
 
@@ -1513,10 +1352,7 @@ export function RekapGrup() {
               }`}
             >
               <TrendingUp className="h-4 w-4" />
-              <span>3. Rekapan Laba Rugi (P&L Grup)</span>
-              <span className="rounded-full bg-indigo-100 text-indigo-800 px-2 py-0.2 text-[10px]">
-                Margin {currentGroupTotals.profitMargin}%
-              </span>
+              <span>3. Kas Masuk & Keluar Grup</span>
             </button>
           </div>
 
@@ -1860,10 +1696,10 @@ export function RekapGrup() {
                   <div>
                     <h4 className="text-sm font-black text-brand-cocoa flex items-center gap-2">
                       <TrendingUp className="h-4 w-4 text-emerald-600" />
-                      <span>Ikhtisar Laba Rugi Rombongan ({selectedGroup.name})</span>
+                      <span>Kas Masuk & Keluar Rombongan ({selectedGroup.name})</span>
                     </h4>
                     <p className="text-[11px] text-stone-500">
-                      Perbandingan langsung antara total dana jamaah terhimpun dan total realisasi 8 pos pengeluaran.
+                      Uang jamaah yang sudah masuk dibanding pengeluaran yang sudah dicatat. Ini posisi kas, bukan laba: biaya yang belum dicatat (tiket, hotel) belum ikut dihitung.
                     </p>
                   </div>
                   <button
@@ -1872,29 +1708,29 @@ export function RekapGrup() {
                     className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-stone-800 transition"
                   >
                     <Printer className="h-3 w-3 text-amber-300" />
-                    <span>Cetak P&L Statement</span>
+                    <span>Cetak Laporan Kas Grup</span>
                   </button>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 my-4">
                   <div className="rounded-xl border border-emerald-200 bg-white p-3.5 shadow-2xs">
-                    <span className="text-[10px] font-bold uppercase text-emerald-800">Total Pemasukan (Omset Terhimpun)</span>
+                    <span className="text-[10px] font-bold uppercase text-emerald-800">Uang Masuk dari Jamaah</span>
                     <p className="text-lg font-black text-emerald-700 mt-1">{formatIDR(currentGroupTotals.paid)}</p>
                     <p className="text-[10px] text-stone-400 mt-0.5">Dari tagihan {formatIDR(currentGroupTotals.billed)}</p>
                   </div>
 
                   <div className="rounded-xl border border-rose-200 bg-white p-3.5 shadow-2xs">
-                    <span className="text-[10px] font-bold uppercase text-rose-800">Total Pengeluaran (8 Pos HPP)</span>
+                    <span className="text-[10px] font-bold uppercase text-rose-800">Pengeluaran Tercatat (8 Pos)</span>
                     <p className="text-lg font-black text-rose-700 mt-1">{formatIDR(currentGroupTotals.totalPengeluaran)}</p>
-                    <p className="text-[10px] text-stone-400 mt-0.5">{groupExpenses.length} transaksi tercatat</p>
+                    <p className="text-[10px] text-stone-400 mt-0.5">
+                      {groupExpenses.length ? `${groupExpenses.length} transaksi tercatat` : "Belum ada pengeluaran yang dicatat"}
+                    </p>
                   </div>
 
                   <div className="rounded-xl border border-indigo-200 bg-white p-3.5 shadow-2xs">
-                    <span className="text-[10px] font-bold uppercase text-indigo-800">Laba Bersih Rombongan (Net Profit)</span>
+                    <span className="text-[10px] font-bold uppercase text-indigo-800">Saldo Kas Grup</span>
                     <p className="text-lg font-black text-indigo-900 mt-1">{formatIDR(currentGroupTotals.labaBersih)}</p>
-                    <span className="inline-block mt-1 rounded bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[10px] font-black">
-                      Margin Profit: +{currentGroupTotals.profitMargin}%
-                    </span>
+                    <p className="text-[10px] text-stone-400 mt-0.5">Uang masuk dikurangi pengeluaran tercatat</p>
                   </div>
                 </div>
 

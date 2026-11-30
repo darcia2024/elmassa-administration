@@ -27,11 +27,27 @@ export default function TransactionReportPage() {
   const [transactions, setTransactions] = useState<TransactionItem[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const [pengeluaran, setPengeluaran] = useState<number | null>(null);
+
   useEffect(() => {
-    fetch("/api/payments")
+    fetch("/api/reports/totals", { cache: "no-store" })
       .then((res) => res.json())
-      .then((json) => {
-        const rows = (json.data ?? []) as any[];
+      .then((json) => setPengeluaran(json.data?.expenses?.total ?? null))
+      .catch((e) => console.error(e));
+
+    // /api/payments pages at most 100 rows; read every page so the total is
+    // every payment, not just the first page.
+    (async () => {
+      const rows: any[] = [];
+      for (let page = 1; ; page += 1) {
+        const res = await fetch(`/api/payments?pageSize=100&page=${page}`, { cache: "no-store" });
+        const json = await res.json();
+        rows.push(...(json.data ?? []));
+        if (page >= (json.meta?.totalPages ?? 1)) break;
+      }
+      return rows;
+    })()
+      .then((rows) => {
         setTransactions(
           rows.map((p) => ({
             id: p.receiptNumber ?? p.id,
@@ -80,16 +96,16 @@ export default function TransactionReportPage() {
               <ArrowUpCircle className="h-4 w-4 text-rose-600 shrink-0" strokeWidth={1.5} />
             </div>
             <p className="mt-1 text-base sm:text-2xl font-bold text-rose-600">
-              {formatRupiah(0)}
+              {pengeluaran == null ? "—" : formatRupiah(pengeluaran)}
             </p>
-            <p className="mt-1 text-[10px] sm:text-[11px] text-stone-400">Belum ada fitur pencatatan biaya operasional</p>
+            <p className="mt-1 text-[10px] sm:text-[11px] text-stone-400 truncate">Dicatat di Pemasukan & Pengeluaran</p>
           </article>
           <article className="rounded-2xl border border-stone-200/70 bg-white p-3.5 sm:p-5 shadow-2xs">
             <p className="text-[11px] sm:text-xs font-semibold text-stone-500 truncate">Saldo Arus Kas</p>
             <p className="mt-1 text-base sm:text-2xl font-bold text-brand-cocoa">
-              {formatRupiah(totalPemasukan)}
+              {formatRupiah(totalPemasukan - (pengeluaran ?? 0))}
             </p>
-            <p className="mt-1 text-[10px] sm:text-[11px] text-stone-400 truncate">Net selisih arus kas</p>
+            <p className="mt-1 text-[10px] sm:text-[11px] text-stone-400 truncate">Pemasukan dikurangi pengeluaran</p>
           </article>
         </section>
 
