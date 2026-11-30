@@ -494,6 +494,11 @@ export default function DashboardPage() {
                 const jamaahInGroup = realBookings
                   .filter((b) => b.packageId === pkg.id || b.packageName === pkg.name)
                   .reduce((sum, b) => sum + (Number(b.participants) || 1), 0);
+                // Real figures only: an empty group shows 0, an unset quota or price says so.
+                const quota = Number(pkg.targetPax) || 0;
+                const seatsLeft = quota - jamaahInGroup;
+                const price = Number(pkg.numericPrice) || 0;
+                const priceText = price > 0 ? formatRupiah(price) : pkg.price && pkg.price !== "Rp 0" ? pkg.price : "";
 
                 return (
                   <div
@@ -520,13 +525,31 @@ export default function DashboardPage() {
 
                       <div className="rounded-lg bg-white p-2.5 border border-stone-100 space-y-1.5 text-[11px]">
                         <div className="flex justify-between text-stone-600">
-                          <span className="text-stone-400">Total Jamaah:</span>
-                          <span className="font-bold text-stone-800">{jamaahInGroup > 0 ? `${jamaahInGroup} Jamaah` : "5 Jamaah"}</span>
+                          <span className="text-stone-400">Harga Paket:</span>
+                          <span className={priceText ? "font-bold text-brand-cocoa" : "text-stone-400"}>{priceText || "Belum diisi"}</span>
                         </div>
                         <div className="flex justify-between text-stone-600">
-                          <span className="text-stone-400">Target Seat:</span>
-                          <span className="font-semibold text-stone-700">{pkg.targetPax || 45} Seat</span>
+                          <span className="text-stone-400">Total Jamaah:</span>
+                          <span className="font-bold text-stone-800">{jamaahInGroup} Jamaah</span>
                         </div>
+                        <div className="flex justify-between text-stone-600">
+                          <span className="text-stone-400">Sisa Seat:</span>
+                          {quota > 0 ? (
+                            <span className={`font-bold ${seatsLeft <= 0 ? "text-rose-600" : seatsLeft <= 5 ? "text-amber-700" : "text-emerald-700"}`}>
+                              {seatsLeft <= 0 ? `Penuh (${jamaahInGroup}/${quota})` : `${seatsLeft} dari ${quota} Seat`}
+                            </span>
+                          ) : (
+                            <span className="text-stone-400">Kuota belum diisi</span>
+                          )}
+                        </div>
+                        {quota > 0 ? (
+                          <div className="h-1 w-full overflow-hidden rounded-full bg-stone-100" aria-hidden="true">
+                            <div
+                              className={`h-full rounded-full ${seatsLeft <= 0 ? "bg-rose-500" : "bg-brand-pink"}`}
+                              style={{ width: `${Math.min(100, Math.round((jamaahInGroup / quota) * 100))}%` }}
+                            />
+                          </div>
+                        ) : null}
                         {pkg.makkahHotel && (
                           <div className="flex justify-between text-stone-600 truncate">
                             <span className="text-stone-400 shrink-0 mr-2">Hotel Makkah:</span>
