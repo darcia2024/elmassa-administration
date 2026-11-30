@@ -34,6 +34,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { Pager, usePaged } from "@/components/pager";
 import { broadcastJamaahUpdateFromAdmin } from "@/lib/syncBridge";
 import { toTitleCase } from "@/lib/format/name";
 import { bacaBerkasImpor, petakanBarisImpor, type BarisImpor } from "@/lib/umrahme/impor";
@@ -306,6 +307,8 @@ export default function PenerbitanUmrahmePage() {
       acc.rombongan.toLowerCase().includes(q)
     );
   });
+
+  const paged = usePaged(filteredAccounts, 10, searchQuery);
 
   const activeAccountsCount = accounts.filter((acc) => acc.status === "Aktif").length;
   const pendingAccountsCount = accounts.length - activeAccountsCount;
@@ -1034,7 +1037,7 @@ export default function PenerbitanUmrahmePage() {
             {filteredAccounts.length === 0 ? (
               <p className="py-8 text-center text-xs text-stone-400">Tidak ada data akun digital ditemukan.</p>
             ) : (
-              filteredAccounts.map((acc) => (
+              paged.rows.map((acc) => (
                 <div key={acc.id} className="space-y-2.5 rounded-2xl border border-stone-200/80 bg-white p-4 shadow-2xs">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -1123,7 +1126,7 @@ export default function PenerbitanUmrahmePage() {
                     </td>
                   </tr>
                 ) : (
-                  filteredAccounts.map((acc) => (
+                  paged.rows.map((acc) => (
                     <tr key={acc.id} className="hover:bg-stone-50/60 transition">
                       <td className="py-3.5 px-4">
                         <div>
@@ -1197,6 +1200,7 @@ export default function PenerbitanUmrahmePage() {
               </tbody>
             </table>
           </div>
+          <Pager {...paged} unit="akun" />
         </section>
 
       </div>

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, CalendarClock, CheckCircle2, Plus, WalletCards, X } from "lucide-react";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
+import { Pager, usePaged } from "@/components/pager";
 import { todayForDateInput } from "@/lib/format/date";
 
 type InstallmentItem = {
@@ -71,6 +72,7 @@ export default function InstallmentsPage() {
   const dueCount = installments.filter((item) => item.status === "Jatuh Tempo").length;
   const scheduledCount = installments.filter((item) => item.status === "Terjadwal").length;
   const paidCount = installments.filter((item) => item.status === "Lunas").length;
+  const paged = usePaged(installments, 10);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -272,7 +274,7 @@ export default function InstallmentsPage() {
             <p className="py-6 text-center text-xs text-stone-400">Belum ada cicilan tercatat.</p>
           )}
 
-          {installments.map((installment) => (
+          {paged.rows.map((installment) => (
             <div key={installment.id} className="space-y-2.5 rounded-xl border border-stone-200 bg-white p-4">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -351,7 +353,7 @@ export default function InstallmentsPage() {
                   <td colSpan={9} className="px-4 py-6 text-center text-stone-400">Belum ada cicilan tercatat.</td>
                 </tr>
               )}
-              {installments.map((installment) => (
+              {paged.rows.map((installment) => (
                 <tr key={installment.id} className="text-stone-700 hover:bg-brand-cream">
                   <td className="px-4 py-4">
                     <Link className="font-bold text-brand-cocoa hover:text-brand-pink" href={`/booking/${installment.bookingCode}`}>
@@ -389,6 +391,7 @@ export default function InstallmentsPage() {
             </tbody>
           </table>
         </div>
+        <Pager {...paged} unit="cicilan" />
       </section>
     </AppShell>
   );

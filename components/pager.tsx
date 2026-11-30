@@ -1,13 +1,35 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 
-/** Slice a list into pages; the page snaps back into range when the list shrinks (e.g. after filtering). */
-export function usePaged<T>(items: T[], size: number) {
+/**
+ * Slice a list into pages; the page snaps back into range when the list shrinks (e.g. after filtering).
+ * Pass `resetKey` (e.g. the search text and filter values joined) to jump back to page 1 whenever it changes.
+ *
+ * While the browser prints (a "Cetak" button calling window.print()), every row is rendered,
+ * so a printed report is the whole list and not just the page on screen.
+ */
+export function usePaged<T>(items: T[], size: number, resetKey?: unknown) {
   const [page, setPage] = useState(1);
+  const [printing, setPrinting] = useState(false);
+  useEffect(() => {
+    setPage(1);
+  }, [resetKey]);
+  useEffect(() => {
+    // flushSync so the full list is in the DOM before the browser takes its print snapshot.
+    const before = () => flushSync(() => setPrinting(true));
+    const after = () => setPrinting(false);
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", after);
+    return () => {
+      window.removeEventListener("beforeprint", before);
+      window.removeEventListener("afterprint", after);
+    };
+  }, []);
   const pages = Math.max(1, Math.ceil(items.length / size));
   const current = Math.min(page, pages);
-  const rows = items.slice((current - 1) * size, current * size);
+  const rows = printing ? items : items.slice((current - 1) * size, current * size);
   return { rows, page: current, pages, total: items.length, size, setPage };
 }
 
@@ -27,7 +49,7 @@ export function Pager({ page, pages, total, size, setPage, unit }: PagerProps) {
   const btn =
     "inline-flex h-8 min-w-8 items-center justify-center rounded-lg border px-2 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40";
   return (
-    <nav className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 px-4 py-2.5" aria-label={`Halaman ${unit}`}>
+    <nav className="print-hidden flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 px-4 py-2.5" aria-label={`Halaman ${unit}`}>
       <p className="text-xs tabular-nums text-stone-500">
         {from}–{to} dari {total} {unit}
       </p>

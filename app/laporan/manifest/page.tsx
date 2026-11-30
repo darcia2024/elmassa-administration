@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { ReportNav } from "@/components/report-nav";
 import { exportToCSV } from "@/lib/export-excel";
+import { Pager, usePaged } from "@/components/pager";
 
 type ParticipantRow = {
   id: string;
@@ -62,6 +63,7 @@ export default function ManifestReportPage() {
   }, [rows, query]);
 
   const completedCount = useMemo(() => filteredRows.filter((r) => r.documentStatus === "Lengkap").length, [filteredRows]);
+  const paged = usePaged(filteredRows, 10, query);
 
   return (
     <AppShell eyebrow="Laporan & Analytics" title="Laporan Manifest Keberangkatan & Verifikasi Imigrasi">
@@ -171,7 +173,7 @@ export default function ManifestReportPage() {
               <p className="py-6 text-center text-xs text-stone-400">Belum ada data jamaah.</p>
             )}
 
-            {filteredRows.map((r) => (
+            {paged.rows.map((r) => (
               <div key={r.id} className="space-y-2.5 rounded-2xl border border-stone-200/80 bg-white p-4 shadow-2xs">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -236,7 +238,7 @@ export default function ManifestReportPage() {
                     <td colSpan={8} className="py-6 text-center text-stone-400">Belum ada data jamaah.</td>
                   </tr>
                 )}
-                {filteredRows.map((r) => (
+                {paged.rows.map((r) => (
                   <tr key={r.id} className="transition hover:bg-stone-50/60">
                     <td className="py-3 pl-3 pr-2 font-bold text-brand-cocoa whitespace-nowrap">{r.name}</td>
                     <td className="py-3 pr-2 whitespace-nowrap">
@@ -258,6 +260,7 @@ export default function ManifestReportPage() {
               </tbody>
             </table>
           </div>
+          <Pager {...paged} unit="jamaah" />
         </section>
       </div>
     </AppShell>

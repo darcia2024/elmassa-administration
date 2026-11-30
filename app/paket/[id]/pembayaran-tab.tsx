@@ -4,6 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, CircleDollarSign, Download, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { exportToCSV } from "@/lib/export-excel";
+import { Pager, usePaged } from "@/components/pager";
 
 import { formatDateID, formatIDR, type GroupPaymentRow, type PackageDetail } from "./types";
 
@@ -56,6 +57,8 @@ export function PembayaranTab({ pkg }: { pkg: PackageDetail }) {
       return matchesQuery && matchesStatus;
     });
   }, [rows, query, statusFilter]);
+
+  const paged = usePaged(filteredRows, 10, `${query}|${statusFilter}`);
 
   /** One row per payment, so the export keeps the DP / cicilan ke-N breakdown
    *  instead of flattening every jamaah down to a single total. */
@@ -208,7 +211,7 @@ export function PembayaranTab({ pkg }: { pkg: PackageDetail }) {
           <>
           {/* Kartu mobile -- tabel 7 kolom di bawah butuh 880px */}
           <div className="block space-y-3 md:hidden">
-            {filteredRows.map((row) => {
+            {paged.rows.map((row) => {
               const isOpen = expanded[row.bookingCode] ?? false;
               const dp = row.installments[0];
               const rest = row.installments.slice(1);
@@ -344,7 +347,7 @@ export function PembayaranTab({ pkg }: { pkg: PackageDetail }) {
               </thead>
 
               <tbody className="divide-y divide-stone-100">
-                {filteredRows.map((row) => {
+                {paged.rows.map((row) => {
                   const isOpen = expanded[row.bookingCode] ?? false;
                   const dp = row.installments[0];
                   const rest = row.installments.slice(1);
@@ -465,6 +468,7 @@ export function PembayaranTab({ pkg }: { pkg: PackageDetail }) {
               </tbody>
             </table>
           </div>
+          <Pager {...paged} unit="booking" />
           </>
         )}
       </section>

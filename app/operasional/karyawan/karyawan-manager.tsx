@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BadgeCheck, Loader2, Pencil, Plus, Search, Trash2, Users, X } from "lucide-react";
+import { Pager, usePaged } from "@/components/pager";
 
 type Employee = {
   id: string;
@@ -115,6 +116,8 @@ export function KaryawanManager() {
         r.employeeNumber.toLowerCase().includes(q),
     );
   }, [rows, query]);
+
+  const paged = usePaged(filtered, 10, query);
 
   const summary = useMemo(
     () => ({
@@ -260,7 +263,7 @@ export function KaryawanManager() {
           <>
           {/* Kartu mobile -- tabel karyawan di bawah butuh 900px */}
           <div className="block space-y-3 md:hidden">
-            {filtered.map((row) => (
+            {paged.rows.map((row) => (
               <div key={row.id} className="space-y-2.5 rounded-2xl border border-stone-200/80 bg-white p-4 shadow-2xs">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -338,7 +341,7 @@ export function KaryawanManager() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
-                {filtered.map((row) => (
+                {paged.rows.map((row) => (
                   <tr key={row.id} className="transition hover:bg-stone-50/60">
                     <td className="py-2.5 pl-3 pr-2">
                       <p className="font-bold text-brand-cocoa">{row.name}</p>
@@ -389,6 +392,7 @@ export function KaryawanManager() {
               </tbody>
             </table>
           </div>
+          <Pager {...paged} unit="karyawan" />
           </>
         )}
       </section>

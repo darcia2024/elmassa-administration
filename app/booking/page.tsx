@@ -19,6 +19,7 @@ import {
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
 import { formatRupiah } from "@/lib/format/rupiah";
+import { Pager, usePaged } from "@/components/pager";
 
 type BookingItem = {
   code: string;
@@ -172,6 +173,8 @@ export default function BookingsPage() {
       return matchesSearch && matchesStatus && matchesGroup;
     });
   }, [bookings, searchQuery, selectedStatus, selectedGroup]);
+
+  const paged = usePaged(filteredBookings, 10, `${searchQuery}|${selectedStatus}|${selectedGroup}`);
 
   const totalParticipants = useMemo(
     () => filteredBookings.reduce((sum, b) => sum + b.participants, 0),
@@ -416,7 +419,7 @@ export default function BookingsPage() {
             <section className="space-y-2 pt-2">
               <span className="text-xs font-extrabold text-stone-900 px-1 block">Seluruh Transaksi Booking</span>
 
-              {filteredBookings.map((b) => {
+              {paged.rows.map((b) => {
                 const waText = encodeURIComponent(
                   `Assalamu'alaikum wr. wb. Yth. Bapak/Ibu ${b.customer},\n\nKami dari *PT El Massa Tour & Travel* menginformasikan pemesanan paket *${b.packageName}* (Kode: ${b.code}).\n\nSisa tagihan pelunasan: *${b.remainingDisplay}*.\nTerima kasih.`,
                 );
@@ -517,7 +520,7 @@ export default function BookingsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100 font-normal">
-                {filteredBookings.map((b) => {
+                {paged.rows.map((b) => {
                   const waText = encodeURIComponent(
                     `Assalamu'alaikum wr. wb. Yth. Bapak/Ibu ${b.customer},\n\nKami dari *PT El Massa Tour & Travel* menginformasikan pemesanan paket *${b.packageName}* (Kode: ${b.code}).\n\nSisa tagihan pelunasan: *${b.remainingDisplay}*.\nTerima kasih.`,
                   );
@@ -655,6 +658,7 @@ export default function BookingsPage() {
               </tbody>
             </table>
           </div>
+          <Pager {...paged} unit="booking" />
         </section>
 
       </div>

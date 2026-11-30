@@ -39,6 +39,7 @@ import { formatDateShortID } from "@/lib/format/date";
 import { posterThumbOf, priceTextOf } from "@/lib/packages/display";
 import { ModalTambahGroup } from "@/components/modal-tambah-group";
 import { formatRupiah } from "@/lib/seed-data/derived";
+import { Pager, usePaged } from "@/components/pager";
 
 type DashboardStats = {
   packageCount: number;
@@ -319,6 +320,7 @@ export default function DashboardPage() {
       return matchesFilter && matchesSearch;
     });
   }, [allBookings, activeFilter, searchQuery]);
+  const bookingPage = usePaged(filteredBookings, 10, `${activeFilter}|${searchQuery}`);
 
   const totalGrupTersedia = upcomingGroups.length;
   const totalRev = stats?.totalRevenue ?? 0;
@@ -733,7 +735,7 @@ export default function DashboardPage() {
                           </td>
                         </tr>
                       ) : (
-                        filteredBookings.map((booking) => {
+                        bookingPage.rows.map((booking) => {
                           const initials = (booking.customer || "Jamaah")
                             .split(" ")
                             .map((n: string) => n[0])
@@ -791,6 +793,7 @@ export default function DashboardPage() {
                     </tbody>
                   </table>
                 </div>
+                <Pager {...bookingPage} unit="booking" />
               </article>
 
             </div>

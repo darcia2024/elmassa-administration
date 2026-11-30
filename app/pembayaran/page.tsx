@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
+import { Pager, usePaged } from "@/components/pager";
 
 type PaymentItem = {
   id: string;
@@ -214,9 +215,19 @@ export default function PaymentsPage() {
   }, []);
 
   useEffect(() => {
-    fetch("/api/payments")
-      .then((res) => res.json())
-      .then((json) => setPayments(json.data ?? []))
+    // /api/payments returns 10 rows unless asked for more (100 at most), so read
+    // every page; before this the page only ever showed the latest 10 payments.
+    (async () => {
+      const rows: any[] = [];
+      for (let page = 1; ; page += 1) {
+        const res = await fetch(`/api/payments?pageSize=100&page=${page}`, { cache: "no-store" });
+        const json = await res.json();
+        rows.push(...(json.data ?? []));
+        if (page >= (json.meta?.totalPages ?? 1)) break;
+      }
+      return rows;
+    })()
+      .then((rows) => setPayments(rows))
       .catch((e) => console.error(e))
       .finally(() => setLoading(false));
   }, []);
@@ -228,6 +239,7 @@ export default function PaymentsPage() {
     .filter((p) => p.status !== "Terverifikasi")
     .reduce((sum, p) => sum + Number(p.amount), 0);
   const receiptCount = payments.filter((p) => p.receiptNumber).length;
+  const paged = usePaged(payments, 10);
 
   const paymentSummary = [
     { label: "Pembayaran Masuk", value: `Rp ${totalMasuk.toLocaleString("id-ID")}`, note: "Total dana diterima", icon: CircleDollarSign },
@@ -295,7 +307,7 @@ export default function PaymentsPage() {
             <>
               {/* 📱 NATIVE MOBILE TOUCH CARDS (Hidden on Desktop) */}
               <div className="space-y-3 block md:hidden">
-                {payments.map((item) => {
+                {paged.rows.map((item) => {
                   const submitter = getSubmitterInfo(item);
                   return (
                     <div
@@ -382,7 +394,7 @@ export default function PaymentsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-100 font-normal">
-                    {payments.map((item) => {
+                    {paged.rows.map((item) => {
                       const submitter = getSubmitterInfo(item);
                       return (
                         <tr key={item.id} className="transition hover:bg-stone-50/60">
@@ -459,6 +471,7 @@ export default function PaymentsPage() {
                   </tbody>
                 </table>
               </div>
+              <Pager {...paged} unit="pembayaran" />
             </>
           )}
         </section>

@@ -20,6 +20,7 @@ import {
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { formatDateShortID } from "@/lib/format/date";
+import { Pager, usePaged } from "@/components/pager";
 
 type Departure = {
   id: string;
@@ -218,6 +219,8 @@ export default function ManifestPage() {
         p.bookingCode.toLowerCase().includes(q),
     );
   }, [participants, query]);
+
+  const paged = usePaged(filteredParticipants, 10, `${selectedId}|${query}`);
 
   const selectedDeparture = departures.find((d) => d.id === selectedId);
   const totalJamaah = departures.reduce((sum, d) => sum + d.manifestCount, 0);
@@ -426,7 +429,7 @@ export default function ManifestPage() {
               </p>
             )}
 
-            {filteredParticipants.map((p) => {
+            {paged.rows.map((p) => {
               const draft = drafts[p.id] ?? toDraft(p);
               const isSaving = savingId === p.id;
               const isOpen = expandedIds.includes(p.id);
@@ -588,7 +591,7 @@ export default function ManifestPage() {
                     </td>
                   </tr>
                 )}
-                {filteredParticipants.map((p) => {
+                {paged.rows.map((p) => {
                   const draft = drafts[p.id] ?? toDraft(p);
                   const isSaving = savingId === p.id;
 
@@ -682,6 +685,7 @@ export default function ManifestPage() {
               </tbody>
             </table>
           </div>
+          <Pager {...paged} unit="jamaah" />
         </section>
       </div>
 

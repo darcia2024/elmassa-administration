@@ -13,6 +13,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { ReportNav } from "@/components/report-nav";
 import { exportToCSV } from "@/lib/export-excel";
+import { Pager, usePaged } from "@/components/pager";
 
 type ActivityRow = {
   id: string;
@@ -80,6 +81,7 @@ export default function StaffActivityLogPage() {
       );
     });
   }, [rows, query, actionFilter]);
+  const paged = usePaged(filteredRows, 10, `${query}|${actionFilter}`);
 
   const staffInvolved = useMemo(() => new Set(rows.map((r) => r.staffName)).size, [rows]);
   const today = new Date().toISOString().slice(0, 10);
@@ -215,7 +217,7 @@ export default function StaffActivityLogPage() {
               </p>
             )}
 
-            {filteredRows.map((r) => (
+            {paged.rows.map((r) => (
               <div key={r.id} className="space-y-2 rounded-2xl border border-stone-200/80 bg-white p-4 shadow-2xs">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -267,7 +269,7 @@ export default function StaffActivityLogPage() {
                     </td>
                   </tr>
                 )}
-                {filteredRows.map((r) => (
+                {paged.rows.map((r) => (
                   <tr key={r.id} className="transition hover:bg-stone-50/60">
                     <td className="py-3 pl-3 pr-2 font-mono text-stone-600 whitespace-nowrap">{formatTimestamp(r.createdAt)}</td>
                     <td className="py-3 pr-2 font-bold text-brand-cocoa whitespace-nowrap">{r.staffName}</td>
@@ -284,6 +286,7 @@ export default function StaffActivityLogPage() {
               </tbody>
             </table>
           </div>
+          <Pager {...paged} unit="aktivitas" />
         </section>
       </div>
     </AppShell>

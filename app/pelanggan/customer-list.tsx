@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Filter, Layers, MapPin, Phone, Search, UserCheck, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
+import { Pager, usePaged } from "@/components/pager";
 
 type Customer = {
   id: string;
@@ -80,6 +81,8 @@ export function CustomerList({ customers }: CustomerListProps) {
     });
   }, [customers, query, selectedGroup, selectedCategoryPill]);
 
+  const paged = usePaged(filteredCustomers, 10, `${query}|${selectedGroup}|${selectedCategoryPill}`);
+
   return (
     <div className="space-y-5 font-sans">
       
@@ -128,7 +131,7 @@ export function CustomerList({ customers }: CustomerListProps) {
 
         {/* List of Rounded White Touch Cards (Top Spots Reference Design) */}
         <section className="space-y-3">
-          {filteredCustomers.map((c) => {
+          {paged.rows.map((c) => {
             const initials = c.name
               .split(" ")
               .map((n) => n[0])
@@ -193,6 +196,7 @@ export function CustomerList({ customers }: CustomerListProps) {
             );
           })}
         </section>
+        <Pager {...paged} unit="pelanggan" />
 
       </div>
 
@@ -302,7 +306,7 @@ export function CustomerList({ customers }: CustomerListProps) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100 font-normal">
-                {filteredCustomers.map((c) => (
+                {paged.rows.map((c) => (
                   <tr key={c.id} className="transition hover:bg-stone-50/60">
                     <td className="py-3 pl-3 pr-2 font-semibold text-brand-cocoa whitespace-nowrap">
                       <Link href={`/pelanggan/${c.id}`} className="hover:text-brand-pink underline underline-offset-2 flex items-center gap-1.5 group">
@@ -342,6 +346,7 @@ export function CustomerList({ customers }: CustomerListProps) {
               </tbody>
             </table>
           </div>
+          <Pager {...paged} unit="pelanggan" />
         </section>
 
       </div>

@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
+import { Pager, usePaged } from "@/components/pager";
 
 type DocumentItem = {
   id: string;
@@ -107,6 +108,8 @@ export default function EasyDocumentsPage() {
       return matchesSearch && matchesCat;
     });
   }, [docs, searchQuery, selectedCategory]);
+
+  const paged = usePaged(filteredDocs, 10, `${searchQuery}|${selectedCategory}`);
 
   const handlePrintLetter = (e: React.FormEvent) => {
     e.preventDefault();
@@ -281,7 +284,7 @@ export default function EasyDocumentsPage() {
                 Tidak ada dokumen yang ditemukan.
               </div>
             ) : (
-              filteredDocs.map((doc) => (
+              paged.rows.map((doc) => (
                 <div
                   key={doc.id}
                   className="rounded-2xl border border-stone-200/80 bg-white p-4 shadow-2xs space-y-2.5"
@@ -330,7 +333,7 @@ export default function EasyDocumentsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100 font-normal">
-                {filteredDocs.map((doc) => {
+                {paged.rows.map((doc) => {
                   const waText = encodeURIComponent(
                     `Assalamu'alaikum wr. wb. Yth. Bapak/Ibu ${doc.customerName},\n\nBerikut dokumen resmi *${doc.type}* (No: ${doc.number}) dari *PT El Massa Tour & Travel*.\n\nTerima kasih.`,
                   );
@@ -386,6 +389,7 @@ export default function EasyDocumentsPage() {
               </tbody>
             </table>
           </div>
+          <Pager {...paged} unit="dokumen" />
         </section>
 
       </div>

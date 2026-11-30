@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
+import { Pager, usePaged } from "@/components/pager";
 
 type UserAccount = {
   id: string;
@@ -116,6 +117,8 @@ export default function StaffAndSubUsersPage() {
     if (activeTab === "Sub-User Tim") return !isSystemRole(acc.role);
     return true;
   });
+
+  const paged = usePaged(filteredAccounts, 10, activeTab);
 
   const defaultAssignableRole = () => roles.find((r) => !r.isSystem)?.name ?? roles[0]?.name ?? "";
 
@@ -360,7 +363,7 @@ export default function StaffAndSubUsersPage() {
 
           {/* 📱 NATIVE MOBILE TOUCH CARDS (Hidden on Desktop) */}
           <div className="space-y-3 block md:hidden">
-            {filteredAccounts.map((acc) => (
+            {paged.rows.map((acc) => (
               <div
                 key={acc.id}
                 className="rounded-2xl border border-stone-200/80 bg-white p-4 shadow-2xs space-y-3"
@@ -424,7 +427,7 @@ export default function StaffAndSubUsersPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100 font-normal">
-                {filteredAccounts.map((acc) => (
+                {paged.rows.map((acc) => (
                   <tr key={acc.id} className="transition hover:bg-stone-50/60">
                     <td className="py-3 pl-3 pr-2 font-bold text-brand-cocoa whitespace-nowrap">
                       {acc.name}
@@ -488,6 +491,7 @@ export default function StaffAndSubUsersPage() {
               </tbody>
             </table>
           </div>
+          <Pager {...paged} unit="staf" />
         </section>
 
       </div>

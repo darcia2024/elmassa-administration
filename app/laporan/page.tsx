@@ -29,6 +29,7 @@ import { AppShell } from "@/components/app-shell";
 import { formatDateShortID } from "@/lib/format/date";
 import { ReportNav } from "@/components/report-nav";
 import { exportToCSV } from "@/lib/export-excel";
+import { Pager, usePaged } from "@/components/pager";
 
 type ReceivableItem = {
   bookingCode: string;
@@ -116,6 +117,7 @@ export default function ReportsPage() {
 
   const totalPiutang = useMemo(() => filteredReceivables.reduce((acc, r) => acc + r.remainingAmount, 0), [filteredReceivables]);
   const countTinggi = useMemo(() => filteredReceivables.filter((r) => r.priority === "Tinggi").length, [filteredReceivables]);
+  const paged = usePaged(filteredReceivables, 10, `${startDate}|${endDate}|${selectedStatus}|${query}`);
 
   return (
     <AppShell eyebrow="Laporan & Analytics" title="Laporan Piutang & Sisa Tagihan Jamaah">
@@ -271,7 +273,7 @@ export default function ReportsPage() {
               <p className="py-6 text-center text-xs text-stone-400">Tidak ada piutang tersisa.</p>
             )}
 
-            {filteredReceivables.map((r) => (
+            {paged.rows.map((r) => (
               <div key={r.bookingCode} className="space-y-2.5 rounded-2xl border border-stone-200/80 bg-white p-4 shadow-2xs">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -352,7 +354,7 @@ export default function ReportsPage() {
                     <td colSpan={10} className="py-6 text-center text-stone-400">Tidak ada piutang tersisa.</td>
                   </tr>
                 )}
-                {filteredReceivables.map((r) => (
+                {paged.rows.map((r) => (
                   <tr key={r.bookingCode} className="transition hover:bg-stone-50/60">
                     <td className="py-3 pl-3 pr-2 font-mono font-bold text-brand-cocoa whitespace-nowrap">{r.bookingCode}</td>
                     <td className="py-3 pr-2 font-semibold text-brand-cocoa whitespace-nowrap">{r.customer}</td>
@@ -383,6 +385,7 @@ export default function ReportsPage() {
               </tbody>
             </table>
           </div>
+          <Pager {...paged} unit="booking" />
         </section>
 
       </div>

@@ -160,7 +160,7 @@ export default function BookingDetailPage({ params }: BookingDetailPageProps) {
   useEffect(() => {
     let cancelled = false;
 
-    fetch(`/api/payments?bookingCode=${encodeURIComponent(decodedCode)}`)
+    fetch(`/api/payments?bookingCode=${encodeURIComponent(decodedCode)}&pageSize=100`)
       .then((res) => res.json())
       .then((json) => {
         if (cancelled) return;

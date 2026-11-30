@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { Pager, usePaged } from "@/components/pager";
 import {
   AlertCircle,
   ArrowDownRight,
@@ -376,6 +377,12 @@ export function RekapGrup() {
       return matchQ && matchStatus;
     });
   }, [groupPayments, pemasukanSearch, pemasukanFilter]);
+
+  // Rendered rows only; totals, CSV export and print keep using the full lists.
+  const groupCardPage = usePaged(rows, 12);
+  const groupTablePage = usePaged(rows, 10);
+  const jamaahPage = usePaged(filteredJamaah, 10, `${selectedGroup?.id ?? ""}|${pemasukanSearch}|${pemasukanFilter}`);
+  const expensePage = usePaged(groupExpenses, 10, selectedGroup?.id ?? "");
 
   // Submit Handler: Tambah Pengeluaran Baru
   const handleSaveExpense = async (e: React.FormEvent) => {
@@ -1141,7 +1148,7 @@ export function RekapGrup() {
           {/* Mode 1: Katalog Kartu Rombongan */}
           {viewMode === "katalog" && (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {rows.map((row) => {
+              {groupCardPage.rows.map((row) => {
                 const t = row.totals;
                 const progress = t && t.totalBilled > 0 ? Math.min((t.totalPaid / t.totalBilled) * 100, 100) : 0;
                 const sisa = t?.totalOutstanding ?? 0;
@@ -1213,6 +1220,7 @@ export function RekapGrup() {
               })}
             </div>
           )}
+          {viewMode === "katalog" && <Pager {...groupCardPage} unit="grup" />}
 
           {/* Mode 2: Tabel Komparasi Semua Grup */}
           {viewMode === "tabel" && (
@@ -1231,7 +1239,7 @@ export function RekapGrup() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
-                  {rows.map((row) => {
+                  {groupTablePage.rows.map((row) => {
                     const t = row.totals;
                     const progress = t && t.totalBilled > 0 ? Math.min((t.totalPaid / t.totalBilled) * 100, 100) : 0;
                     return (
@@ -1262,6 +1270,7 @@ export function RekapGrup() {
                   })}
                 </tbody>
               </table>
+              <Pager {...groupTablePage} unit="grup" />
             </div>
           )}
         </section>
@@ -1430,7 +1439,7 @@ export function RekapGrup() {
                         </td>
                       </tr>
                     ) : (
-                      filteredJamaah.map((j, idx) => {
+                      jamaahPage.rows.map((j, idx) => {
                         const dp = j.installments[0];
                         const c1 = j.installments[1];
                         const laterPayments = j.installments.slice(2);
@@ -1439,7 +1448,7 @@ export function RekapGrup() {
 
                         return (
                           <tr key={j.bookingCode} className="hover:bg-stone-50/80 transition">
-                            <td className="py-3.5 px-3 text-center font-mono text-stone-400">{idx + 1}</td>
+                            <td className="py-3.5 px-3 text-center font-mono text-stone-400">{(jamaahPage.page - 1) * jamaahPage.size + idx + 1}</td>
                             <td className="py-3.5 px-4 min-w-[220px]">
                               <p className="font-extrabold text-stone-900 leading-snug">{j.customerName}</p>
                               <div className="flex flex-wrap items-center gap-1.5 text-[11px] mt-1">
@@ -1585,6 +1594,7 @@ export function RekapGrup() {
                   </tbody>
                 </table>
               </div>
+              <Pager {...jamaahPage} unit="jamaah" />
             </div>
           )}
 
@@ -1650,9 +1660,9 @@ export function RekapGrup() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-100">
-                    {groupExpenses.map((e, idx) => (
+                    {expensePage.rows.map((e, idx) => (
                       <tr key={e.id} className="hover:bg-stone-50/70 transition">
-                        <td className="py-2.5 pl-3 pr-2 font-mono text-stone-400">{idx + 1}</td>
+                        <td className="py-2.5 pl-3 pr-2 font-mono text-stone-400">{(expensePage.page - 1) * expensePage.size + idx + 1}</td>
                         <td className="py-2.5 pr-2 text-stone-600 whitespace-nowrap">{e.date}</td>
                         <td className="py-2.5 pr-2 font-bold text-brand-cocoa">{e.category}</td>
                         <td className="py-2.5 pr-2 text-stone-700">{e.description}</td>
@@ -1683,6 +1693,7 @@ export function RekapGrup() {
                   </tfoot>
                 </table>
               </div>
+              <Pager {...expensePage} unit="pengeluaran" />
             </div>
           )}
 

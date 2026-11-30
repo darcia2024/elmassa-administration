@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
+import { Pager, usePaged } from "@/components/pager";
 import { todayForDateInput } from "@/lib/format/date";
 
 type InvoiceItem = {
@@ -94,6 +95,8 @@ export default function FastInvoicePage() {
       return matchesSearch && matchesStatus;
     });
   }, [invoices, searchQuery, selectedStatus]);
+
+  const paged = usePaged(filteredInvoices, 10, `${searchQuery}|${selectedStatus}`);
 
   const selectedBooking = bookings.find((b) => b.code === selectedBookingCode) ?? null;
 
@@ -318,7 +321,7 @@ export default function FastInvoicePage() {
                     <td colSpan={9} className="py-6 text-center text-stone-400">Belum ada invoice.</td>
                   </tr>
                 )}
-                {filteredInvoices.map((inv) => {
+                {paged.rows.map((inv) => {
                   const waText = encodeURIComponent(
                     `Assalamu'alaikum wr. wb. Yth. Bapak/Ibu ${inv.customer},\n\nBerikut tagihan *Invoice ${inv.number}* untuk *${inv.packageName}*.\nSisa tagihan pelunasan: *Rp ${inv.remaining.toLocaleString("id-ID")}* (Tenggat: ${inv.dueDate}).\n\nTerima kasih,\n*PT El Massa Tour & Travel*`,
                   );
@@ -379,6 +382,7 @@ export default function FastInvoicePage() {
               </tbody>
             </table>
           </div>
+          <Pager {...paged} unit="invoice" />
         </section>
 
       </div>

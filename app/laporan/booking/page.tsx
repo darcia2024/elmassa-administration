@@ -6,6 +6,7 @@ import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
 import { ReportNav } from "@/components/report-nav";
 import { exportToCSV } from "@/lib/export-excel";
+import { Pager, usePaged } from "@/components/pager";
 
 /**
  * Okupansi seat per grup keberangkatan.
@@ -54,6 +55,8 @@ export default function BookingDepartureReportPage() {
     const terisi = rows.reduce((s, r) => s + (Number(r.bookedSeats) || 0), 0);
     return { kuota, terisi, sisa: Math.max(kuota - terisi, 0), persen: kuota > 0 ? (terisi / kuota) * 100 : 0 };
   }, [rows]);
+
+  const paged = usePaged(rows, 10);
 
   const handleExport = () => {
     exportToCSV(
@@ -131,7 +134,7 @@ export default function BookingDepartureReportPage() {
                 <>
                 {/* Kartu mobile -- tabel okupansi di bawah butuh 760px */}
                 <div className="block space-y-3 md:hidden">
-                  {rows.map((r) => {
+                  {paged.rows.map((r) => {
                     const kuota = Number(r.targetPax) || 0;
                     const terisi = Number(r.bookedSeats) || 0;
                     const persen = kuota > 0 ? Math.min((terisi / kuota) * 100, 100) : 0;
@@ -191,7 +194,7 @@ export default function BookingDepartureReportPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-stone-100">
-                      {rows.map((r) => {
+                      {paged.rows.map((r) => {
                         const kuota = Number(r.targetPax) || 0;
                         const terisi = Number(r.bookedSeats) || 0;
                         const persen = kuota > 0 ? Math.min((terisi / kuota) * 100, 100) : 0;
@@ -224,6 +227,7 @@ export default function BookingDepartureReportPage() {
                     </tbody>
                   </table>
                 </div>
+                <Pager {...paged} unit="grup" />
                 </>
               )}
             </section>

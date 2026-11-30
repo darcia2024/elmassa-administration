@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { exportToCSV } from "@/lib/export-excel";
+import { Pager, usePaged } from "@/components/pager";
 
 import { GenerateManifestView } from "./generate-manifest-view";
 import { ProfileLinkView } from "./profile-link-view";
@@ -78,6 +79,9 @@ export function ManifestTab({ pkg }: { pkg: PackageDetail }) {
         p.bookingCode.toLowerCase().includes(q),
     );
   }, [participants, query]);
+
+  const paged = usePaged(filtered, 10, query);
+  const offset = (paged.page - 1) * paged.size;
 
   const docSummary = useMemo(() => {
     const complete = participants.filter((p) => p.documentStatus === "Lengkap").length;
@@ -292,7 +296,7 @@ export function ManifestTab({ pkg }: { pkg: PackageDetail }) {
               {/* Kartu mobile -- tabel di bawah butuh 900px. Input 16px supaya
                   Safari iOS tidak auto-zoom tiap kali field disentuh. */}
               <div className="block space-y-3 md:hidden">
-                {filtered.map((p, index) => {
+                {paged.rows.map((p, index) => {
                   const draft = drafts[p.id] ?? {};
                   const isSaving = savingId === p.id;
                   const hotel =
@@ -305,7 +309,7 @@ export function ManifestTab({ pkg }: { pkg: PackageDetail }) {
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <h4 className="truncate text-xs font-bold text-brand-cocoa">
-                            <span className="font-mono text-stone-400">{index + 1}.</span> {p.name}
+                            <span className="font-mono text-stone-400">{offset + index + 1}.</span> {p.name}
                           </h4>
                           <p className="truncate font-mono text-[10px] text-stone-400">{p.bookingCode}</p>
                         </div>
@@ -463,7 +467,7 @@ export function ManifestTab({ pkg }: { pkg: PackageDetail }) {
                   </thead>
 
                   <tbody className="divide-y divide-stone-100">
-                    {filtered.map((p, index) => {
+                    {paged.rows.map((p, index) => {
                       const draft = drafts[p.id] ?? {};
                       const isSaving = savingId === p.id;
                       const hotel =
@@ -471,7 +475,7 @@ export function ManifestTab({ pkg }: { pkg: PackageDetail }) {
 
                       return (
                         <tr key={p.id} className="align-top transition hover:bg-stone-50/40">
-                          <td className="py-2.5 pl-3 pr-2 text-stone-400 font-mono">{index + 1}</td>
+                          <td className="py-2.5 pl-3 pr-2 text-stone-400 font-mono">{offset + index + 1}</td>
 
                           <td className="py-2.5 pr-2">
                             <p className="font-bold text-brand-cocoa">{p.name}</p>
@@ -591,6 +595,7 @@ export function ManifestTab({ pkg }: { pkg: PackageDetail }) {
                   </tbody>
                 </table>
               </div>
+              <Pager {...paged} unit="jamaah" />
               </>
             )}
 

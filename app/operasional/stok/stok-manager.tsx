@@ -13,6 +13,7 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
+import { Pager, usePaged } from "@/components/pager";
 
 type Item = {
   id: string;
@@ -123,6 +124,9 @@ export function StokManager() {
     if (!q) return items;
     return items.filter((i) => i.name.toLowerCase().includes(q) || i.sku.toLowerCase().includes(q));
   }, [items, query]);
+
+  const itemPage = usePaged(filtered, 10, query);
+  const movePage = usePaged(movements, 10);
 
   const summary = useMemo(
     () => ({
@@ -317,7 +321,7 @@ export function StokManager() {
             <>
             {/* Kartu mobile -- tabel stok di bawah butuh 860px */}
             <div className="block space-y-3 md:hidden">
-              {filtered.map((item) => (
+              {itemPage.rows.map((item) => (
                 <div key={item.id} className="space-y-2.5 rounded-2xl border border-stone-200/80 bg-white p-4 shadow-2xs">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -404,7 +408,7 @@ export function StokManager() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
-                  {filtered.map((item) => (
+                  {itemPage.rows.map((item) => (
                     <tr key={item.id} className="transition hover:bg-stone-50/60">
                       <td className="py-2.5 pl-3 pr-2">
                         <p className="font-bold text-brand-cocoa">{item.name}</p>
@@ -467,6 +471,7 @@ export function StokManager() {
                 </tbody>
               </table>
             </div>
+            <Pager {...itemPage} unit="barang" />
             </>
           )
         ) : movements.length === 0 ? (
@@ -475,7 +480,7 @@ export function StokManager() {
           <>
           {/* Kartu mobile -- tabel pergerakan di bawah butuh 700px */}
           <div className="block space-y-3 md:hidden">
-            {movements.map((m) => (
+            {movePage.rows.map((m) => (
               <div key={m.id} className="space-y-2.5 rounded-2xl border border-stone-200/80 bg-white p-4 shadow-2xs">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -523,7 +528,7 @@ export function StokManager() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
-                {movements.map((m) => (
+                {movePage.rows.map((m) => (
                   <tr key={m.id} className="transition hover:bg-stone-50/60">
                     <td className="py-2.5 pl-3 pr-2 whitespace-nowrap font-semibold text-brand-cocoa">{formatDateID(m.movedAt)}</td>
                     <td className="py-2.5 pr-2 text-stone-700">{m.itemName}</td>
@@ -545,6 +550,7 @@ export function StokManager() {
               </tbody>
             </table>
           </div>
+          <Pager {...movePage} unit="pergerakan" />
           </>
         )}
       </section>

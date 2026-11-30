@@ -100,7 +100,7 @@ export default function MinimalistEditorialInvoicePage({ params }: InvoiceDetail
         if (!data) return;
         setInvoice(data);
 
-        fetch(`/api/payments?bookingCode=${encodeURIComponent(data.bookingCode)}`)
+        fetch(`/api/payments?bookingCode=${encodeURIComponent(data.bookingCode)}&pageSize=100`)
           .then((res) => res.json())
           .then((json) => {
             const payments = ((json.data ?? []) as PaymentRow[])

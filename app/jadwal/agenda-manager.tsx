@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { AgendaCalendar, type CalendarEvent } from "@/components/agenda-calendar";
+import { Pager, usePaged } from "@/components/pager";
 
 type AgendaEvent = {
   id: string;
@@ -145,6 +146,8 @@ export function AgendaManager() {
     const manual = events.filter((e) => e.source === "manual").length;
     return { total: events.length, manual, otomatis: events.length - manual, mendatang: upcoming.length };
   }, [events, upcoming]);
+
+  const paged = usePaged(events, 10, view);
 
   const openCreate = () => {
     setForm({ ...emptyForm, date: new Date().toISOString().slice(0, 10) });
@@ -307,7 +310,7 @@ export function AgendaManager() {
           <>
           {/* Kartu mobile -- tabel agenda di bawah butuh 760px */}
           <div className="block space-y-3 md:hidden">
-            {events.map((event) => (
+            {paged.rows.map((event) => (
               <div key={event.id} className="space-y-2.5 rounded-2xl border border-stone-200/80 bg-white p-4 shadow-2xs">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -398,7 +401,7 @@ export function AgendaManager() {
               </thead>
 
               <tbody className="divide-y divide-stone-100">
-                {events.map((event) => (
+                {paged.rows.map((event) => (
                   <tr key={event.id} className="transition hover:bg-stone-50/60">
                     <td className="py-2.5 pl-3 pr-2 whitespace-nowrap">
                       <p className="font-bold text-brand-cocoa">{formatDateID(event.date)}</p>
@@ -473,6 +476,7 @@ export function AgendaManager() {
               </tbody>
             </table>
           </div>
+          <Pager {...paged} unit="kegiatan" />
           </>
         )}
       </section>

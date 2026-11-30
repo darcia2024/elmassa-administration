@@ -4,6 +4,7 @@ import { Download, Printer, ReceiptText } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
+import { Pager, usePaged } from "@/components/pager";
 
 type ReceiptDetail = {
   receipt: {
@@ -34,6 +35,8 @@ export default function ReceiptPage() {
   const [selectedReceiptNumber, setSelectedReceiptNumber] = useState("");
   const [companyName, setCompanyName] = useState("El Massa Tour & Travel");
   const [companyAddress, setCompanyAddress] = useState("");
+  const paged = usePaged(receipts, 10);
+  const setReceiptPage = paged.setPage;
 
   useEffect(() => {
     const search = typeof window !== "undefined" ? window.location.search : "";
@@ -58,6 +61,8 @@ export default function ReceiptPage() {
               (targetPaymentId && r.payment.id === targetPaymentId)
           );
           setSelectedReceiptNumber(found ? found.receipt.number : data[0].receipt.number);
+          // Open the list on the page that holds the receipt picked from the URL.
+          if (found) setReceiptPage(Math.floor(data.indexOf(found) / 10) + 1);
         }
       })
       .catch((e) => console.error(e))
@@ -141,7 +146,7 @@ export default function ReceiptPage() {
             <aside className="print-hidden rounded-2xl border border-stone-200/70 bg-white p-5 shadow-2xs">
               <h3 className="text-xs font-bold text-brand-cocoa uppercase tracking-wider mb-3">Daftar Kuitansi</h3>
               <div className="space-y-2">
-                {receipts.map((r) => {
+                {paged.rows.map((r) => {
                   const isSelected = r.receipt.number === receipt.number;
 
                   return (
@@ -165,6 +170,7 @@ export default function ReceiptPage() {
                   );
                 })}
               </div>
+              <Pager {...paged} unit="kwitansi" />
             </aside>
 
           {/* 📄 FORMAT RESMI KWITANSI EL MASSA TOUR & TRAVEL */}

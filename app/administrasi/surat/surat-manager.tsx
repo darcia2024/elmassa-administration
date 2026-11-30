@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FileText, Loader2, Plus, Printer, Search, Trash2, UserSearch, X } from "lucide-react";
 
+import { Pager, usePaged } from "@/components/pager";
 import { LetterDocument } from "./letter-document";
 import { formatDateID, type LetterCandidate, type LetterRecord, type LetterTypeDef } from "./types";
 
@@ -119,6 +120,8 @@ export function SuratManager({ initialType }: { initialType?: string }) {
       return matchesType && matchesQuery;
     });
   }, [letters, activeType, query]);
+
+  const paged = usePaged(filtered, 10, `${activeType}|${query}`);
 
   const openCreate = () => {
     setForm({
@@ -329,7 +332,7 @@ export function SuratManager({ initialType }: { initialType?: string }) {
           <>
           {/* Kartu mobile -- tabel surat di bawah butuh 820px */}
           <div className="block space-y-3 md:hidden">
-            {filtered.map((letter) => (
+            {paged.rows.map((letter) => (
               <div key={letter.id} className="space-y-2.5 rounded-2xl border border-stone-200/80 bg-white p-4 shadow-2xs">
                 <div className="flex items-start justify-between gap-2">
                   <span className="min-w-0 truncate font-mono text-xs font-bold text-brand-cocoa">
@@ -390,7 +393,7 @@ export function SuratManager({ initialType }: { initialType?: string }) {
               </thead>
 
               <tbody className="divide-y divide-stone-100">
-                {filtered.map((letter) => (
+                {paged.rows.map((letter) => (
                   <tr key={letter.id} className="transition hover:bg-stone-50/60">
                     <td className="py-2.5 pl-3 pr-2 font-mono font-bold text-brand-cocoa whitespace-nowrap">
                       {letter.letterNumber}
@@ -435,6 +438,7 @@ export function SuratManager({ initialType }: { initialType?: string }) {
               </tbody>
             </table>
           </div>
+          <Pager {...paged} unit="surat" />
           </>
         )}
       </section>

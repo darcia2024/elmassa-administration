@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
+import { Pager, usePaged } from "@/components/pager";
 
 type ExpenseRow = {
   id: string;
@@ -129,6 +130,9 @@ export function ArusKas() {
     if (!cashflow) return 1;
     return Math.max(1, ...cashflow.months.flatMap((m) => [m.pemasukan, m.pengeluaran]));
   }, [cashflow]);
+
+  const expensePage = usePaged(expenses, 10);
+  const piutangPage = usePaged(cashflow?.piutang.rows ?? [], 10);
 
   const handleSubmit = async () => {
     setIsSaving(true);
@@ -309,7 +313,7 @@ export function ArusKas() {
             <>
             {/* Kartu mobile -- tabel pengeluaran di bawah butuh 780px */}
             <div className="block space-y-3 md:hidden">
-              {expenses.map((row) => (
+              {expensePage.rows.map((row) => (
                 <div key={row.id} className="space-y-2.5 rounded-2xl border border-stone-200/80 bg-white p-4 shadow-2xs">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -361,7 +365,7 @@ export function ArusKas() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
-                  {expenses.map((row) => (
+                  {expensePage.rows.map((row) => (
                     <tr key={row.id} className="transition hover:bg-stone-50/60">
                       <td className="py-2.5 pl-3 pr-2 whitespace-nowrap font-semibold text-brand-cocoa">{formatDateID(row.date)}</td>
                       <td className="py-2.5 pr-2">
@@ -391,6 +395,7 @@ export function ArusKas() {
                 </tbody>
               </table>
             </div>
+            <Pager {...expensePage} unit="pengeluaran" />
             </>
           )
         ) : cashflow.piutang.rows.length === 0 ? (
@@ -406,7 +411,7 @@ export function ArusKas() {
 
             {/* Kartu mobile -- tabel piutang di bawah butuh 760px */}
             <div className="block space-y-3 md:hidden">
-              {cashflow.piutang.rows.map((row) => (
+              {piutangPage.rows.map((row) => (
                 <Link
                   key={row.bookingCode}
                   href={`/booking/${encodeURIComponent(row.bookingCode)}`}
@@ -454,7 +459,7 @@ export function ArusKas() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
-                  {cashflow.piutang.rows.map((row) => (
+                  {piutangPage.rows.map((row) => (
                     <tr key={row.bookingCode} className="transition hover:bg-stone-50/60">
                       <td className="py-2.5 pl-3 pr-2">
                         <Link href={`/booking/${encodeURIComponent(row.bookingCode)}`} className="font-bold text-brand-cocoa hover:text-brand-pink hover:underline">
@@ -480,6 +485,7 @@ export function ArusKas() {
                 </tbody>
               </table>
             </div>
+            <Pager {...piutangPage} unit="piutang" />
           </div>
         )}
       </section>

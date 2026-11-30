@@ -7,6 +7,7 @@ import { AppShell } from "@/components/app-shell";
 import { ReportNav } from "@/components/report-nav";
 import { exportToCSV } from "@/lib/export-excel";
 import { formatDateShortID } from "@/lib/format/date";
+import { Pager, usePaged } from "@/components/pager";
 
 function formatRupiah(value: number) {
   return `Rp ${value.toLocaleString("id-ID")}`;
@@ -68,6 +69,7 @@ export default function TransactionReportPage() {
   }, []);
 
   const totalPemasukan = transactions.reduce((sum, t) => sum + t.amount, 0);
+  const paged = usePaged(transactions, 10);
 
   return (
     <AppShell eyebrow="Laporan" title="Laporan Transaksi Arus Kas">
@@ -148,7 +150,7 @@ export default function TransactionReportPage() {
               <p className="py-6 text-center text-xs text-stone-400">Belum ada transaksi.</p>
             )}
 
-            {transactions.map((trx) => (
+            {paged.rows.map((trx) => (
               <div key={trx.id} className="space-y-2.5 rounded-2xl border border-stone-200/80 bg-white p-4 shadow-2xs">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -206,7 +208,7 @@ export default function TransactionReportPage() {
                     <td colSpan={8} className="py-6 text-center text-stone-400">Belum ada transaksi.</td>
                   </tr>
                 )}
-                {transactions.map((trx) => (
+                {paged.rows.map((trx) => (
                   <tr key={trx.id} className="transition hover:bg-stone-50/60">
                     <td className="py-3 pl-3 pr-2 font-mono font-semibold text-brand-cocoa whitespace-nowrap">{trx.id}</td>
                     <td className="py-3 pr-2 text-stone-500 whitespace-nowrap">{formatDateShortID(trx.date)}</td>
@@ -230,6 +232,7 @@ export default function TransactionReportPage() {
               </tbody>
             </table>
           </div>
+          <Pager {...paged} unit="transaksi" />
         </section>
       </div>
     </AppShell>

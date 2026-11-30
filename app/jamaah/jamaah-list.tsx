@@ -23,6 +23,7 @@ import {
   type RoomlistDocument,
 } from "./group-documents-modal";
 import { ModalDetailJamaahPembayaran } from "./payment-detail-modal";
+import { Pager, usePaged } from "@/components/pager";
 
 type JamaahRow = {
   id: string;
@@ -208,13 +209,16 @@ function JamaahTable({
   processStatusMap = {},
   paymentStatusMap = {},
   onProcessStatusChange,
+  resetKey,
 }: {
   items: JamaahRow[];
   showGroupColumn?: boolean;
   processStatusMap?: Record<string, string>;
   paymentStatusMap?: Record<string, JamaahPaymentStatus>;
   onProcessStatusChange?: (id: string, status: string) => void;
+  resetKey?: string;
 }) {
+  const paged = usePaged(items, 10, resetKey);
   if (items.length === 0) {
     return (
       <div className="rounded-xl bg-stone-50 px-6 py-10 text-center">
@@ -228,7 +232,7 @@ function JamaahTable({
     <>
       {/* Phone: two-line rows */}
       <ul className="divide-y divide-stone-100 md:hidden">
-        {items.map((row) => (
+        {paged.rows.map((row) => (
           <li key={row.id} className="py-3">
             <Link href={`/jamaah/${row.id}`} className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -264,7 +268,7 @@ function JamaahTable({
             </tr>
           </thead>
           <tbody>
-            {items.map((row) => (
+            {paged.rows.map((row) => (
               <tr key={row.id} className="border-t border-stone-100 transition hover:bg-stone-50/70">
                 <td className="py-2.5 pr-3">
                   <Link href={`/jamaah/${row.id}`} className="font-semibold text-brand-cocoa hover:text-brand-pink">
@@ -314,6 +318,7 @@ function JamaahTable({
           </tbody>
         </table>
       </div>
+      <Pager {...paged} unit="jamaah" />
     </>
   );
 }
@@ -1311,6 +1316,7 @@ export function JamaahList() {
             {listToolbar("Cari dalam grup ini")}
             <JamaahTable
               items={filtered}
+              resetKey={`${selectedGroup}|${query}|${statusFilter}|${processFilter}|${paymentFilter}`}
               showGroupColumn={false}
               processStatusMap={docProcessStatusMap}
               paymentStatusMap={paymentSummaryData?.byJamaahId}
@@ -1335,6 +1341,7 @@ export function JamaahList() {
           {listToolbar("Cari nama, NIK, paspor, atau grup")}
           <JamaahTable
             items={filtered}
+            resetKey={`flat|${selectedGroup}|${query}|${statusFilter}|${processFilter}|${paymentFilter}`}
             showGroupColumn
             processStatusMap={docProcessStatusMap}
             paymentStatusMap={paymentSummaryData?.byJamaahId}
