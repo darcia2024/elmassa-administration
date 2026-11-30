@@ -893,7 +893,7 @@ export function AppShell({ children }: AppShellProps) {
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             
             {/* ðŸ“… Date & Accurate Hijri Date Pill */}
-            <div className="hidden lg:flex items-center gap-1.5 px-3 py-1 rounded-full border border-stone-200 bg-stone-50 text-[11px] font-medium text-stone-700 shadow-2xs">
+            <div className="hidden xl:flex items-center gap-1.5 px-3 py-1 rounded-full border border-stone-200 bg-stone-50 text-[11px] font-medium text-stone-700 shadow-2xs">
               <span className="font-semibold text-stone-900">{liveDate.gregorian}</span>
               {liveDate.hijri ? <span className="text-stone-300">·</span> : null}
               {liveDate.hijri ? <span className="font-bold text-pink-600 font-mono">{liveDate.hijri}</span> : null}
@@ -912,7 +912,7 @@ export function AppShell({ children }: AppShellProps) {
               </button>
 
               {/* Desktop Search Bar Input */}
-              <div className="hidden items-center gap-2 rounded-full border border-stone-200 bg-stone-50/80 px-3.5 h-9 text-xs text-stone-500 md:flex w-72 shadow-2xs focus-within:border-brand-pink focus-within:bg-white focus-within:ring-2 focus-within:ring-rose-100 transition">
+              <div className="hidden items-center gap-2 rounded-full border border-stone-200 bg-stone-50/80 px-3.5 h-9 text-xs text-stone-500 md:flex w-56 xl:w-72 shadow-2xs focus-within:border-brand-pink focus-within:bg-white focus-within:ring-2 focus-within:ring-rose-100 transition">
                 <Search className="h-3.5 w-3.5 text-stone-400 shrink-0" strokeWidth={1.5} />
                 <input
                   className="w-full bg-transparent outline-none font-normal text-xs text-stone-900 placeholder:text-stone-400"
