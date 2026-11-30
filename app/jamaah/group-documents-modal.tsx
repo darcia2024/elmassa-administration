@@ -2,24 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
-import {
-  Building2,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  Download,
-  ExternalLink,
-  FileSpreadsheet,
-  FileText,
-  Hotel,
-  Plane,
-  Plus,
-  RefreshCw,
-  Search,
-  Upload,
-  Users,
-  X,
-} from "lucide-react";
+import { Download, Search, X } from "lucide-react";
 import roomlistData from "@/lib/roomlist-04nov.json";
 
 export type TicketDocument = {
@@ -136,8 +119,144 @@ export const DEFAULT_ROOMLIST_04NOV: RoomlistDocument = {
 };
 
 /**
- * Modal Detail Tiket (Domestik / Internasional)
- * "Pencet itu langsung muncul tiketnya"
+ * Shared frame for every modal on the Database Jamaah screen: one white panel, a plain
+ * header (title, one grey line, close), a scrolling body and an optional footer.
+ */
+export function ModalShell({
+  isOpen,
+  onClose,
+  title,
+  subtitle,
+  width = "max-w-4xl",
+  children,
+  footer,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  title: string;
+  subtitle?: React.ReactNode;
+  width?: string;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+}) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
+
+  if (!isOpen || !mounted) return null;
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 p-3 font-sans sm:p-6"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={`flex max-h-[90vh] w-full ${width} flex-col overflow-hidden rounded-xl bg-white shadow-xl`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-4 px-5 pb-3 pt-4">
+          <div className="min-w-0">
+            <h3 className="truncate text-lg font-semibold text-brand-cocoa">{title}</h3>
+            {subtitle ? <div className="mt-0.5 text-sm text-stone-500">{subtitle}</div> : null}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup"
+            className="grid h-8 w-8 flex-none place-items-center rounded-lg text-stone-400 transition hover:bg-stone-100 hover:text-stone-700"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">{children}</div>
+        {footer ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 px-5 py-3">{footer}</div>
+        ) : null}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/** A label over its value; a missing value is a grey dash, never a guess. */
+function Fact({ label, value }: { label: string; value?: string | number | null }) {
+  const v = value === 0 ? "0" : String(value ?? "").trim();
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-stone-500">{label}</dt>
+      <dd className={`mt-0.5 text-sm ${v ? "text-brand-cocoa" : "text-stone-400"}`} title={v || undefined}>
+        {v || "—"}
+      </dd>
+    </div>
+  );
+}
+
+function Tabs<T extends string>({
+  value,
+  onChange,
+  items,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  items: Array<{ value: T; label: string }>;
+}) {
+  return (
+    <div className="flex gap-5 overflow-x-auto border-b border-stone-200">
+      {items.map((t) => (
+        <button
+          key={t.value}
+          type="button"
+          onClick={() => onChange(t.value)}
+          className={`-mb-px flex-none whitespace-nowrap border-b-2 pb-2 text-sm transition ${
+            value === t.value
+              ? "border-brand-pink font-medium text-brand-cocoa"
+              : "border-transparent text-stone-500 hover:text-brand-cocoa"
+          }`}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function SearchField({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  return (
+    <div className="relative w-full sm:w-72">
+      <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" strokeWidth={1.5} />
+      <input
+        type="search"
+        placeholder={placeholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-9 w-full rounded-lg border border-stone-200 bg-white pl-9 pr-3 text-sm text-brand-cocoa outline-none placeholder:text-stone-400 focus:border-brand-pink"
+      />
+    </div>
+  );
+}
+
+const genderLabel = (g?: string) => (g === "F" || g === "P" ? "Wanita" : g === "M" || g === "L" ? "Pria" : "—");
+
+const ghostButton =
+  "inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-sm font-medium text-brand-cocoa transition hover:border-stone-300 hover:bg-stone-50";
+
+/**
+ * Modal Detail Tiket (Domestik / Internasional). Shows only what the ticket file holds:
+ * a missing e-ticket number or PNR is a dash, never a generated one.
  */
 export function ModalDetailTiket({
   isOpen,
@@ -154,252 +273,134 @@ export function ModalDetailTiket({
   groupName?: string;
   onOpenUpload?: () => void;
 }) {
-  const [mounted, setMounted] = useState(false);
-  const [activeTab, setActiveTab] = useState<"passengers" | "pdf">("passengers");
+  const passengers = data?.passengers ?? [];
+  // No tab chosen yet: open on the passenger list when the ticket has one.
+  const [tab, setTab] = useState<"passengers" | "file" | null>(null);
   const [search, setSearch] = useState("");
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
-
-  if (!isOpen || !mounted) return null;
-
-  const isDomestic = type === "domestic";
-  const title = isDomestic ? "Tiket Domestik Feeder" : "Tiket Internasional";
-  const iconColor = isDomestic ? "bg-blue-100 text-blue-700" : "bg-emerald-100 text-emerald-700";
-
-  const filteredPax = (data.passengers || []).filter((p) => {
-    const q = search.trim().toLowerCase();
-    if (!q) return true;
-    return (
+  const q = search.trim().toLowerCase();
+  const filteredPax = passengers.filter(
+    (p) =>
+      !q ||
       p.name.toLowerCase().includes(q) ||
-      (p.pnr && p.pnr.toLowerCase().includes(q)) ||
-      (p.ticketNo && p.ticketNo.toLowerCase().includes(q))
-    );
-  });
+      (p.pnr ?? "").toLowerCase().includes(q) ||
+      (p.ticketNo ?? "").toLowerCase().includes(q),
+  );
+  const title = type === "domestic" ? "Tiket domestik" : "Tiket internasional";
+  const activeTab: "passengers" | "file" = passengers.length ? (tab ?? "passengers") : "file";
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-3 sm:p-5 backdrop-blur-xs font-sans"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        className="flex h-full max-h-[92vh] w-full max-w-4xl flex-col rounded-2xl bg-white shadow-2xl overflow-hidden border border-stone-200 animate-in fade-in zoom-in-95 duration-150"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-stone-100 bg-stone-50/80 px-5 py-3.5 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className={`flex h-10 w-10 items-center justify-center rounded-xl font-bold shrink-0 ${iconColor}`}>
-              <Plane className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-sm font-black text-brand-cocoa truncate">{title}: {data?.airline || "Maskapai Penerbangan"}</h3>
-                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-black text-emerald-800">
-                  {data?.pnr ? `PNR: ${data.pnr}` : "Confirmed"}
-                </span>
-                <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">
-                  {data?.paxCount ?? 36} Pax
-                </span>
-              </div>
-              <p className="text-xs text-stone-500 truncate mt-0.5">
-                {groupName || "UMRAH REGULER 04 NOVEMBER 2026"} · {data?.route || "Rute Perjalanan"}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-8 w-8 rounded-lg text-stone-400 hover:bg-stone-200 hover:text-stone-700 flex items-center justify-center font-bold transition shrink-0"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        {/* Info Banner Summary */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 border-b border-stone-100 bg-white p-3.5 text-xs shrink-0">
-          <div className="rounded-lg bg-stone-50 p-2 border border-stone-100">
-            <span className="text-[10px] uppercase font-bold text-stone-400 block">Penerbangan</span>
-            <span className="font-extrabold text-stone-800 truncate block mt-0.5">{data?.flightNo || "Penerbangan PP"}</span>
-          </div>
-          <div className="rounded-lg bg-stone-50 p-2 border border-stone-100">
-            <span className="text-[10px] uppercase font-bold text-stone-400 block">Jadwal Keberangkatan</span>
-            <span className="font-extrabold text-brand-pink truncate block mt-0.5">{data?.departureDate || "04 November 2026"}</span>
-          </div>
-          <div className="rounded-lg bg-stone-50 p-2 border border-stone-100">
-            <span className="text-[10px] uppercase font-bold text-stone-400 block">Rute Penerbangan</span>
-            <span className="font-extrabold text-stone-800 truncate block mt-0.5" title={data?.route}>{data?.route || "Rute Perjalanan"}</span>
-          </div>
-          <div className="rounded-lg bg-stone-50 p-2 border border-stone-100">
-            <span className="text-[10px] uppercase font-bold text-stone-400 block">Total Jamaah / Seat</span>
-            <span className="font-extrabold text-emerald-700 truncate block mt-0.5">{data?.paxCount ?? 36} Seat Terbit</span>
-          </div>
-        </div>
-
-        {/* Tabs Bar */}
-        <div className="flex items-center justify-between border-b border-stone-200 bg-stone-100/60 px-5 pt-2 shrink-0">
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab("passengers")}
-              className={`flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-bold transition ${
-                activeTab === "passengers"
-                  ? "border-brand-pink text-brand-pink bg-white rounded-t-lg"
-                  : "border-transparent text-stone-500 hover:text-stone-800"
-              }`}
-            >
-              <Users className="h-3.5 w-3.5" />
-              <span>Daftar Penumpang ({data.paxCount} Pax)</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("pdf")}
-              className={`flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-bold transition ${
-                activeTab === "pdf"
-                  ? "border-brand-pink text-brand-pink bg-white rounded-t-lg"
-                  : "border-transparent text-stone-500 hover:text-stone-800"
-              }`}
-            >
-              <FileText className="h-3.5 w-3.5" />
-              <span>Preview Berkas Asli PDF</span>
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2 pb-2">
-            <a
-              href={data.fileUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-bold text-stone-700 hover:bg-stone-50 transition shadow-2xs"
-            >
-              <ExternalLink className="h-3 w-3" />
-              <span>Buka Tab Baru</span>
-            </a>
-            <a
-              href={data.fileUrl}
-              download={data.fileName}
-              className="inline-flex items-center gap-1 rounded-lg bg-stone-800 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-black transition shadow-2xs"
-            >
-              <Download className="h-3 w-3" />
-              <span>Unduh PDF</span>
-            </a>
-          </div>
-        </div>
-
-        {/* Tab Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
-          {activeTab === "passengers" ? (
-            <div className="space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="relative flex-1 max-w-sm">
-                  <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-stone-400" />
-                  <input
-                    type="text"
-                    placeholder="Cari nama jamaah atau PNR..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="h-8 w-full rounded-lg border border-stone-200 bg-stone-50 pl-8 pr-3 text-xs outline-none focus:border-brand-pink focus:bg-white"
-                  />
-                </div>
-                <span className="text-xs text-stone-500 font-medium">
-                  Menampilkan {filteredPax.length} dari {data.paxCount} jamaah
-                </span>
-              </div>
-
-              <div className="overflow-x-auto rounded-xl border border-stone-200">
-                <table className="w-full min-w-[550px] border-collapse text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-stone-200 bg-stone-50 text-[10px] font-bold uppercase text-stone-500">
-                      <th className="py-2 pl-3 pr-2 w-10">No</th>
-                      <th className="py-2 pr-2">Nama Lengkap Jamaah</th>
-                      <th className="py-2 pr-2 w-16">Gender</th>
-                      <th className="py-2 pr-2">E-Ticket / Reference</th>
-                      <th className="py-2 pr-2">Booking Code (PNR)</th>
-                      <th className="py-2 pr-3 text-right">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-stone-100">
-                    {filteredPax.map((p, idx) => (
-                      <tr key={idx} className="hover:bg-stone-50/80 transition">
-                        <td className="py-2 pl-3 pr-2 font-mono text-stone-400">{p.no || idx + 1}</td>
-                        <td className="py-2 pr-2 font-bold text-brand-cocoa">{p.name}</td>
-                        <td className="py-2 pr-2">
-                          <span
-                            className={`rounded px-1.5 py-0.2 text-[9px] font-bold ${
-                              p.gender === "F" ? "bg-pink-100 text-pink-700" : "bg-blue-100 text-blue-700"
-                            }`}
-                          >
-                            {p.gender === "F" ? "Wanita" : "Pria"}
-                          </span>
-                        </td>
-                        <td className="py-2 pr-2 font-mono text-stone-700">{p.ticketNo || "126-" + Math.floor(214919000 + idx)}</td>
-                        <td className="py-2 pr-2 font-mono font-bold text-brand-pink">{p.pnr || data.pnr || "CONFIRMED"}</td>
-                        <td className="py-2 pr-3 text-right">
-                          <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                            Issued
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          ) : (
-            <div className="h-full min-h-[450px] flex flex-col rounded-xl border border-stone-200 bg-stone-100 overflow-hidden">
-              <iframe
-                src={`${data.fileUrl}#toolbar=1`}
-                className="w-full flex-1 min-h-[500px] border-0"
-                title={data.fileName}
-              />
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-between border-t border-stone-100 bg-stone-50/80 px-5 py-3 shrink-0">
+  return (
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      title={title}
+      subtitle={[groupName, data?.airline].filter(Boolean).join(" · ") || undefined}
+      footer={
+        <>
           <button
             type="button"
             onClick={() => {
               onClose();
               onOpenUpload?.();
             }}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-600 hover:text-brand-pink transition"
+            className="text-sm font-medium text-stone-600 hover:text-brand-cocoa"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span>Ganti / Unggah Revisi File Tiket</span>
+            Ganti berkas tiket
           </button>
+          <div className="flex items-center gap-2">
+            {data?.fileUrl ? (
+              <a href={data.fileUrl} download={data.fileName} className={ghostButton}>
+                <Download className="h-4 w-4 text-stone-400" />
+                Unduh berkas
+              </a>
+            ) : null}
+            <button type="button" onClick={onClose} className="h-9 rounded-lg bg-brand-pink px-4 text-sm font-medium text-white hover:bg-brand-pinkHover">
+              Tutup
+            </button>
+          </div>
+        </>
+      }
+    >
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg bg-stone-50 p-4 sm:grid-cols-3">
+        <Fact label="Penerbangan" value={data?.flightNo} />
+        <Fact label="Rute" value={data?.route} />
+        <Fact label="PNR" value={data?.pnr} />
+        <Fact label="Berangkat" value={data?.departureDate} />
+        <Fact label="Pulang" value={data?.returnDate} />
+        <Fact label="Penumpang" value={data?.paxCount ? `${data.paxCount} orang` : ""} />
+      </dl>
 
+      <div className="mt-5">
+        <Tabs
+          value={activeTab}
+          onChange={setTab}
+          items={[
+            ...(passengers.length ? [{ value: "passengers" as const, label: `Penumpang (${passengers.length})` }] : []),
+            { value: "file" as const, label: "Berkas asli" },
+          ]}
+        />
+      </div>
+
+      {activeTab === "passengers" ? (
+        <div className="mt-4 space-y-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <SearchField value={search} onChange={setSearch} placeholder="Cari nama, e-tiket, atau PNR" />
+            <span className="text-sm tabular-nums text-stone-500">
+              {filteredPax.length} dari {passengers.length} penumpang
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[520px] text-left text-sm">
+              <thead>
+                <tr className="text-xs text-stone-500">
+                  <th className="w-10 py-2 pr-3 text-right font-normal">No</th>
+                  <th className="py-2 pr-3 font-normal">Nama penumpang</th>
+                  <th className="py-2 pr-3 font-normal">Gender</th>
+                  <th className="py-2 pr-3 font-normal">No. e-tiket</th>
+                  <th className="py-2 font-normal">PNR</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredPax.map((p, idx) => (
+                  <tr key={`${p.no}-${p.name}`} className="border-t border-stone-100">
+                    <td className="py-2.5 pr-3 text-right tabular-nums text-stone-400">{p.no || idx + 1}</td>
+                    <td className="py-2.5 pr-3 font-medium text-brand-cocoa">{p.name}</td>
+                    <td className="py-2.5 pr-3 text-stone-600">{genderLabel(p.gender)}</td>
+                    <td className="py-2.5 pr-3 tabular-nums text-stone-700">{p.ticketNo || <span className="text-stone-400">—</span>}</td>
+                    <td className="py-2.5 tabular-nums text-stone-700">{p.pnr || data?.pnr || <span className="text-stone-400">—</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : data?.fileUrl ? (
+        <div className="mt-4 overflow-hidden rounded-lg border border-stone-200">
+          <iframe src={`${data.fileUrl}#toolbar=1`} className="h-[60vh] min-h-[420px] w-full border-0" title={data.fileName || title} />
+        </div>
+      ) : (
+        <div className="mt-4 rounded-lg bg-stone-50 px-6 py-10 text-center">
+          <p className="text-sm font-medium text-brand-cocoa">Berkas tiket belum diunggah</p>
           <button
             type="button"
-            onClick={onClose}
-            className="rounded-xl bg-stone-900 px-4 py-1.5 text-xs font-bold text-white hover:bg-stone-800 transition"
+            onClick={() => {
+              onClose();
+              onOpenUpload?.();
+            }}
+            className="mt-3 text-sm font-medium text-brand-pink hover:underline"
           >
-            Tutup
+            Unggah berkas tiket
           </button>
         </div>
-      </div>
-    </div>,
-    document.body
+      )}
+    </ModalShell>
   );
 }
 
 /**
- * Modal Detail Roomlist (3 Kota: Jakarta, Madinah, Mekkah)
- * "Roomlist terbagi 3 roomlist jakarta, madinah, mekkah"
+ * Modal Detail Roomlist. The room-by-room list exists only for the 04 November group
+ * (lib/roomlist-04nov.json, Madinah and Makkah). Other groups show their uploaded file;
+ * nothing is generated.
  */
 export function ModalDetailRoomlist({
   isOpen,
@@ -414,258 +415,137 @@ export function ModalDetailRoomlist({
   groupName?: string;
   onOpenUpload?: () => void;
 }) {
-  const [mounted, setMounted] = useState(false);
-  const [cityTab, setCityTab] = useState<"jakarta" | "madinah" | "mekkah">("madinah");
+  const [city, setCity] = useState<"madinah" | "mekkah">("madinah");
   const [search, setSearch] = useState("");
 
-  const madinahRows = roomlistData?.madinah || [];
-  const mekkahRows = roomlistData?.mekkah || [];
+  const hasRoomRows = /04\s*NOVEMBER\s*2026/i.test(groupName || "") && data?.fileName === DEFAULT_ROOMLIST_04NOV.fileName;
+  const rows = useMemo(
+    () => (hasRoomRows ? ((city === "madinah" ? roomlistData?.madinah : roomlistData?.mekkah) ?? []) : []),
+    [hasRoomRows, city],
+  );
+  const q = search.trim().toLowerCase();
+  const filtered = rows.filter(
+    (r: { nama?: string; tipeKamar?: string; nomorKamar?: string }) =>
+      !q ||
+      String(r.nama || "").toLowerCase().includes(q) ||
+      String(r.tipeKamar || "").toLowerCase().includes(q) ||
+      String(r.nomorKamar || "").toLowerCase().includes(q),
+  );
 
-  // Generate Jakarta Transit list (40 pax at airport transit hotel)
-  const jakartaRows = useMemo(() => {
-    return (madinahRows || []).map((m: any, idx: number) => ({
-      no: m.no || idx + 1,
-      nama: m.nama || `Jamaah ${idx + 1}`,
-      gender: m.gender || "M",
-      tipeKamar: idx < 10 ? "QUINT TRANSIT" : idx < 26 ? "QUAD TRANSIT" : "TRIPLE TRANSIT",
-      nomorKamar: `CGK-${Math.floor(100 + idx / 4)}`,
-      keterangan: "Transit CGK H-1 Sebelum Flight SV 817",
-    }));
-  }, [madinahRows]);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
-
-  if (!isOpen || !mounted) return null;
-
-  const currentRows = cityTab === "madinah" ? madinahRows : cityTab === "mekkah" ? mekkahRows : jakartaRows;
-
-  const currentHotel =
-    cityTab === "madinah"
-      ? data?.hotelMadinah || DEFAULT_ROOMLIST_04NOV.hotelMadinah
-      : cityTab === "mekkah"
-      ? data?.hotelMakkah || DEFAULT_ROOMLIST_04NOV.hotelMakkah
-      : data?.hotelJakarta || DEFAULT_ROOMLIST_04NOV.hotelJakarta;
-
-  const filtered = currentRows.filter((r) => {
-    const q = search.trim().toLowerCase();
-    if (!q) return true;
-    const name = String(r?.nama || "").toLowerCase();
-    const tipe = String(r?.tipeKamar || "").toLowerCase();
-    return name.includes(q) || tipe.includes(q);
-  });
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-3 sm:p-5 backdrop-blur-xs font-sans"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        className="flex h-full max-h-[92vh] w-full max-w-4xl flex-col rounded-2xl bg-white shadow-2xl overflow-hidden border border-stone-200 animate-in fade-in zoom-in-95 duration-150"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-stone-100 bg-stone-50/80 px-5 py-3.5 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-800 font-bold shrink-0">
-              <Hotel className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-sm font-black text-brand-cocoa truncate">
-                  Roomlist & Distribusi Kamar Jamaah (3 Kota)
-                </h3>
-                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-black text-emerald-800">
-                  {data?.paxCount ?? 40} Jamaah
-                </span>
-              </div>
-              <p className="text-xs text-stone-500 truncate mt-0.5">
-                {groupName || "UMRAH REGULER 04 NOVEMBER 2026"} · Berkas: {data?.fileName || "ROOMLIST 4 NOVEMBER REVISI.xlsx"}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-8 w-8 rounded-lg text-stone-400 hover:bg-stone-200 hover:text-stone-700 flex items-center justify-center font-bold transition shrink-0"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        {/* 3 City Tabs Bar (Jakarta, Madinah, Mekkah) */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-stone-200 bg-stone-100/70 px-5 pt-2.5 shrink-0 gap-2">
-          <div className="flex gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-            <button
-              type="button"
-              onClick={() => {
-                setCityTab("jakarta");
-                setSearch("");
-              }}
-              className={`flex items-center gap-1.5 rounded-t-xl px-4 py-2 text-xs font-bold transition whitespace-nowrap ${
-                cityTab === "jakarta"
-                  ? "bg-white text-brand-pink border-t-2 border-brand-pink shadow-2xs"
-                  : "text-stone-600 hover:bg-white/60"
-              }`}
-            >
-              <Building2 className="h-4 w-4" />
-              <span>1. Roomlist Jakarta (Transit)</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setCityTab("madinah");
-                setSearch("");
-              }}
-              className={`flex items-center gap-1.5 rounded-t-xl px-4 py-2 text-xs font-bold transition whitespace-nowrap ${
-                cityTab === "madinah"
-                  ? "bg-white text-brand-pink border-t-2 border-brand-pink shadow-2xs"
-                  : "text-stone-600 hover:bg-white/60"
-              }`}
-            >
-              <span>🕌</span>
-              <span>2. Roomlist Madinah</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setCityTab("mekkah");
-                setSearch("");
-              }}
-              className={`flex items-center gap-1.5 rounded-t-xl px-4 py-2 text-xs font-bold transition whitespace-nowrap ${
-                cityTab === "mekkah"
-                  ? "bg-white text-brand-pink border-t-2 border-brand-pink shadow-2xs"
-                  : "text-stone-600 hover:bg-white/60"
-              }`}
-            >
-              <span>🕋</span>
-              <span>3. Roomlist Mekkah</span>
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2 pb-2 self-end sm:self-auto">
-            <a
-              href={data?.fileUrl || "/uploads/documents/roomlist-04nov2026-revisi.xlsx"}
-              download={data?.fileName || "ROOMLIST 4 NOVEMBER REVISI.xlsx"}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800 transition shadow-2xs"
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5" />
-              <span>Unduh Excel (.xlsx)</span>
-            </a>
-          </div>
-        </div>
-
-        {/* Hotel Info Banner */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-100 bg-white px-5 py-3 text-xs shrink-0">
-          <div className="flex items-center gap-2">
-            <span className="font-extrabold text-stone-400 uppercase text-[10px]">Hotel Terpilih:</span>
-            <span className="font-black text-brand-cocoa text-sm">{currentHotel}</span>
-          </div>
-          <div className="flex items-center gap-3 text-stone-500 text-[11px]">
-            <span>Total: <strong className="text-stone-800">{currentRows.length} Jamaah</strong></span>
-            <span>•</span>
-            <span>Kota: <strong className="text-brand-pink capitalize">{cityTab}</strong></span>
-          </div>
-        </div>
-
-        {/* Table & Search */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="relative flex-1 max-w-sm">
-              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-stone-400" />
-              <input
-                type="text"
-                placeholder="Cari nama jamaah atau tipe kamar..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="h-8 w-full rounded-lg border border-stone-200 bg-stone-50 pl-8 pr-3 text-xs outline-none focus:border-brand-pink focus:bg-white"
-              />
-            </div>
-            <span className="text-xs text-stone-500 font-medium">
-              Menampilkan {filtered.length} dari {currentRows.length} jamaah
-            </span>
-          </div>
-
-          <div className="overflow-x-auto rounded-xl border border-stone-200">
-            <table className="w-full min-w-[650px] border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-stone-200 bg-stone-50 text-[10px] font-bold uppercase text-stone-500">
-                  <th className="py-2.5 pl-3 pr-2 w-10">No</th>
-                  <th className="py-2.5 pr-2">Nama Jamaah</th>
-                  <th className="py-2.5 pr-2 w-20">Gender</th>
-                  <th className="py-2.5 pr-2">Tipe Kamar</th>
-                  <th className="py-2.5 pr-2">Nomor Kamar</th>
-                  <th className="py-2.5 pr-3">Keterangan</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100">
-                {filtered.map((r, idx) => (
-                  <tr key={idx} className="hover:bg-stone-50/80 transition">
-                    <td className="py-2 pl-3 pr-2 font-mono text-stone-400">{r.no || idx + 1}</td>
-                    <td className="py-2 pr-2 font-bold text-brand-cocoa">{r.nama}</td>
-                    <td className="py-2 pr-2">
-                      <span
-                        className={`rounded px-1.5 py-0.2 text-[9px] font-bold ${
-                          r.gender === "F" || r.gender === "P" ? "bg-pink-100 text-pink-700" : "bg-blue-100 text-blue-700"
-                        }`}
-                      >
-                        {r.gender === "F" || r.gender === "P" ? "Wanita" : "Pria"}
-                      </span>
-                    </td>
-                    <td className="py-2 pr-2 font-semibold text-stone-800">
-                      <span className="inline-block rounded-md bg-stone-100 px-2 py-0.5 text-[10px] font-bold text-stone-700">
-                        {r.tipeKamar}
-                      </span>
-                    </td>
-                    <td className="py-2 pr-2 font-mono text-stone-700">{r.nomorKamar || "—"}</td>
-                    <td className="py-2 pr-3 text-stone-500 text-[11px]">{r.keterangan || "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-between border-t border-stone-100 bg-stone-50/80 px-5 py-3 shrink-0">
+  return (
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Roomlist hotel"
+      subtitle={[groupName, data?.fileName].filter(Boolean).join(" · ") || undefined}
+      footer={
+        <>
           <button
             type="button"
             onClick={() => {
               onClose();
               onOpenUpload?.();
             }}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-600 hover:text-brand-pink transition"
+            className="text-sm font-medium text-stone-600 hover:text-brand-cocoa"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span>Ganti / Unggah Revisi File Excel</span>
+            Ganti berkas roomlist
           </button>
+          <div className="flex items-center gap-2">
+            {data?.fileUrl ? (
+              <a href={data.fileUrl} download={data.fileName} className={ghostButton}>
+                <Download className="h-4 w-4 text-stone-400" />
+                Unduh berkas
+              </a>
+            ) : null}
+            <button type="button" onClick={onClose} className="h-9 rounded-lg bg-brand-pink px-4 text-sm font-medium text-white hover:bg-brand-pinkHover">
+              Tutup
+            </button>
+          </div>
+        </>
+      }
+    >
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg bg-stone-50 p-4 sm:grid-cols-4">
+        <Fact label="Hotel Jakarta" value={data?.hotelJakarta} />
+        <Fact label="Hotel Madinah" value={data?.hotelMadinah} />
+        <Fact label="Hotel Makkah" value={data?.hotelMakkah} />
+        <Fact label="Jamaah" value={data?.paxCount ? `${data.paxCount} orang` : ""} />
+      </dl>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl bg-stone-900 px-4 py-1.5 text-xs font-bold text-white hover:bg-stone-800 transition"
-          >
-            Tutup
-          </button>
+      {hasRoomRows ? (
+        <>
+          <div className="mt-5">
+            <Tabs
+              value={city}
+              onChange={(v) => {
+                setCity(v);
+                setSearch("");
+              }}
+              items={[
+                { value: "madinah", label: "Madinah" },
+                { value: "mekkah", label: "Makkah" },
+              ]}
+            />
+          </div>
+          <div className="mt-4 space-y-3">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <SearchField value={search} onChange={setSearch} placeholder="Cari nama, tipe, atau nomor kamar" />
+              <span className="text-sm tabular-nums text-stone-500">
+                {filtered.length} dari {rows.length} jamaah
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[600px] text-left text-sm">
+                <thead>
+                  <tr className="text-xs text-stone-500">
+                    <th className="w-10 py-2 pr-3 text-right font-normal">No</th>
+                    <th className="py-2 pr-3 font-normal">Nama jamaah</th>
+                    <th className="py-2 pr-3 font-normal">Gender</th>
+                    <th className="py-2 pr-3 font-normal">Tipe kamar</th>
+                    <th className="py-2 pr-3 font-normal">No. kamar</th>
+                    <th className="py-2 font-normal">Keterangan</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map(
+                    (r: { no?: number; nama?: string; gender?: string; tipeKamar?: string; nomorKamar?: string; keterangan?: string }, idx: number) => (
+                      <tr key={`${r.no}-${r.nama}`} className="border-t border-stone-100">
+                        <td className="py-2.5 pr-3 text-right tabular-nums text-stone-400">{r.no || idx + 1}</td>
+                        <td className="py-2.5 pr-3 font-medium text-brand-cocoa">{r.nama || "—"}</td>
+                        <td className="py-2.5 pr-3 text-stone-600">{genderLabel(r.gender)}</td>
+                        <td className="py-2.5 pr-3 text-stone-700">{r.tipeKamar || <span className="text-stone-400">—</span>}</td>
+                        <td className="py-2.5 pr-3 tabular-nums text-stone-700">{r.nomorKamar || <span className="text-stone-400">—</span>}</td>
+                        <td className="py-2.5 text-stone-500">{r.keterangan || "—"}</td>
+                      </tr>
+                    ),
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="mt-5 rounded-lg bg-stone-50 px-6 py-10 text-center">
+          <p className="text-sm font-medium text-brand-cocoa">
+            {data?.fileUrl ? "Daftar kamar ada di berkas roomlist" : "Roomlist belum diunggah"}
+          </p>
+          <p className="mt-1 text-sm text-stone-500">
+            {data?.fileUrl ? "Unduh berkasnya untuk melihat pembagian kamar." : "Unggah berkas roomlist grup ini (Excel atau PDF)."}
+          </p>
+          {!data?.fileUrl ? (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenUpload?.();
+              }}
+              className="mt-3 text-sm font-medium text-brand-pink hover:underline"
+            >
+              Unggah roomlist
+            </button>
+          ) : null}
         </div>
-      </div>
-    </div>,
-    document.body
+      )}
+    </ModalShell>
   );
 }
 
@@ -685,31 +565,15 @@ export function ModalUploadDokumen({
   groupName?: string;
   onSuccess: (info: { fileName: string; fileUrl: string; type: string }) => void;
 }) {
-  const [mounted, setMounted] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
-
-  if (!isOpen || !mounted) return null;
-
-  const docLabels = {
-    domestic: "Tiket Domestik Feeder (PDF)",
-    international: "Tiket Internasional Saudia (PDF)",
-    roomlist: "Berkas Roomlist 3 Kota (Excel .xlsx / PDF)",
-  };
+  const labels = {
+    domestic: { title: "Unggah tiket domestik", accept: ".pdf", hint: "Berkas PDF tiket feeder." },
+    international: { title: "Unggah tiket internasional", accept: ".pdf", hint: "Berkas PDF tiket internasional." },
+    roomlist: { title: "Unggah roomlist", accept: ".xlsx,.xls,.pdf", hint: "Berkas Excel (.xlsx) atau PDF." },
+  }[type];
 
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -717,109 +581,57 @@ export function ModalUploadDokumen({
       setErrorMessage("Pilih berkas terlebih dahulu.");
       return;
     }
-
     setIsUploading(true);
     setErrorMessage("");
-
     try {
       const formData = new FormData();
       formData.append("file", file);
       formData.append("type", type);
       formData.append("groupName", groupName || "default");
-
-      const res = await fetch("/api/documents/upload", {
-        method: "POST",
-        body: formData,
-      });
+      const res = await fetch("/api/documents/upload", { method: "POST", body: formData });
       const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || "Gagal mengunggah berkas");
-      }
-
-      onSuccess({
-        fileName: data.fileName,
-        fileUrl: data.url,
-        type,
-      });
+      if (!res.ok) throw new Error(data.error || "Gagal mengunggah berkas");
+      onSuccess({ fileName: data.fileName, fileUrl: data.url, type });
       onClose();
-    } catch (err: any) {
-      setErrorMessage(err.message || "Gagal mengunggah berkas");
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : "Gagal mengunggah berkas");
     } finally {
       setIsUploading(false);
     }
   };
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs font-sans"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl space-y-4 border border-stone-200 animate-in fade-in zoom-in-95 duration-150"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between border-b border-stone-100 pb-3">
-          <h3 className="text-sm font-black text-brand-cocoa flex items-center gap-2">
-            <Upload className="h-4 w-4 text-brand-pink" />
-            <span>Unggah / Perbarui {docLabels[type]}</span>
-          </h3>
+  return (
+    <ModalShell isOpen={isOpen} onClose={onClose} title={labels.title} subtitle={groupName || undefined} width="max-w-md">
+      <form onSubmit={handleUpload} className="space-y-4">
+        <label className="block">
+          <span className="mb-1 block text-sm text-brand-cocoa">Berkas</span>
+          <input
+            type="file"
+            accept={labels.accept}
+            aria-describedby="upload-hint"
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            className="w-full cursor-pointer rounded-lg border border-stone-200 p-1 text-sm text-stone-600 file:mr-3 file:rounded-md file:border-0 file:bg-stone-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-brand-cocoa hover:file:bg-stone-200"
+          />
+          <span id="upload-hint" className="mt-1 block text-xs text-stone-500">
+            {labels.hint}
+          </span>
+        </label>
+
+        {errorMessage ? <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{errorMessage}</p> : null}
+
+        <div className="flex items-center justify-end gap-2">
+          <button type="button" onClick={onClose} className={ghostButton}>
+            Batal
+          </button>
           <button
-            type="button"
-            onClick={onClose}
-            className="h-8 w-8 rounded-lg text-stone-400 hover:bg-stone-100 hover:text-stone-700 flex items-center justify-center font-bold"
+            type="submit"
+            disabled={isUploading || !file}
+            className="h-9 rounded-lg bg-brand-pink px-4 text-sm font-medium text-white hover:bg-brand-pinkHover disabled:opacity-50"
           >
-            ✕
+            {isUploading ? "Mengunggah…" : "Simpan"}
           </button>
         </div>
-
-        <p className="text-xs text-stone-500">
-          Unggah dokumen resmi untuk grup <strong className="text-stone-800">{groupName || "Rombongan"}</strong>.
-          Dokumen akan langsung terhubung dan dapat dicek oleh admin dan jamaah.
-        </p>
-
-        <form onSubmit={handleUpload} className="space-y-4">
-          <div className="space-y-1.5">
-            <label className="text-[11px] font-bold text-stone-600 block">Pilih Berkas dari Komputer</label>
-            <input
-              type="file"
-              accept={type === "roomlist" ? ".xlsx,.xls,.pdf" : ".pdf"}
-              onChange={(e) => {
-                if (e.target.files && e.target.files[0]) {
-                  setFile(e.target.files[0]);
-                }
-              }}
-              className="w-full text-xs text-stone-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-brand-pink file:text-white hover:file:bg-brand-pinkHover cursor-pointer border border-stone-200 rounded-xl p-1"
-            />
-          </div>
-
-          {errorMessage && (
-            <p className="rounded-lg bg-rose-50 border border-rose-200 p-2 text-xs font-bold text-rose-700">
-              {errorMessage}
-            </p>
-          )}
-
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-100">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-xl border border-stone-200 px-4 py-2 text-xs font-bold text-stone-600 hover:bg-stone-50"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              disabled={isUploading || !file}
-              className="rounded-xl bg-brand-pink px-4 py-2 text-xs font-bold text-white hover:bg-brand-pinkHover shadow-2xs disabled:opacity-50"
-            >
-              {isUploading ? "Mengunggah…" : "Simpan & Hubungkan"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>,
-    document.body
+      </form>
+    </ModalShell>
   );
 }

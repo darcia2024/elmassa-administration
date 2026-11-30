@@ -1,25 +1,10 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
-import { createPortal } from "react-dom";
+import React, { useState, useMemo } from "react";
 import Link from "next/link";
-import {
-  AlertCircle,
-  ArrowRight,
-  CheckCircle2,
-  CircleDollarSign,
-  CreditCard,
-  Download,
-  ExternalLink,
-  Filter,
-  MessageSquare,
-  Printer,
-  Receipt,
-  Search,
-  User,
-  X,
-} from "lucide-react";
+import { ChevronRight, Download, Printer, Search } from "lucide-react";
 import type { PaymentSummaryResponse, JamaahPaymentStatus } from "@/lib/payments/summary";
+import { ModalShell } from "./group-documents-modal";
 
 type JamaahRow = {
   id: string;
@@ -41,6 +26,14 @@ function formatIDR(value: number) {
   return `Rp ${Math.round(Number(value) || 0).toLocaleString("id-ID")}`;
 }
 
+const TITLES: Record<string, string> = {
+  "Belum Lunas": "Jamaah belum lunas",
+  Lunas: "Jamaah lunas",
+  "Sudah 50%": "Jamaah sudah bayar 50% atau lebih",
+  DP: "Jamaah baru bayar DP",
+  "Belum Bayar": "Jamaah belum bayar",
+};
+
 export function ModalDetailJamaahPembayaran({
   isOpen,
   onClose,
@@ -58,23 +51,9 @@ export function ModalDetailJamaahPembayaran({
   paymentSummaryData: PaymentSummaryResponse | null;
   onFilterTable?: (status: string) => void;
 }) {
-  const [mounted, setMounted] = useState(false);
   const [search, setSearch] = useState("");
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
-
-  // Jamaah matching this payment status in the current scope
+  // Jamaah in this payment state. A jamaah without a booking has no bill: zeros, not a guess.
   const matchingJamaah = useMemo(() => {
     if (!status) return [];
     return items
@@ -82,41 +61,33 @@ export function ModalDetailJamaahPembayaran({
         const payInfo: JamaahPaymentStatus = paymentSummaryData?.byJamaahId[r.id] || {
           status: "Belum Bayar",
           paidAmount: 0,
-          totalAmount: 35000000,
-          remainingAmount: 35000000,
+          totalAmount: 0,
+          remainingAmount: 0,
           percentPaid: 0,
-          bookingCode: "—",
-          packageName: r.departureNames[0] || "Umrah Reguler",
+          bookingCode: "",
+          packageName: r.departureNames[0] || "",
         };
-        return {
-          ...r,
-          payInfo,
-        };
+        return { ...r, payInfo, hasBooking: Boolean(paymentSummaryData?.byJamaahId[r.id]) };
       })
       .filter((r) => {
-        if (status === "Belum Lunas") {
-          return r.payInfo.status !== "Lunas" || r.payInfo.remainingAmount > 0;
-        }
+        if (status === "Belum Lunas") return r.payInfo.status !== "Lunas" || r.payInfo.remainingAmount > 0;
         return r.payInfo.status === status;
       });
   }, [status, items, paymentSummaryData]);
 
-  // Filtered by search query
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return matchingJamaah;
-    return matchingJamaah.filter((r) => {
-      return (
+    return matchingJamaah.filter(
+      (r) =>
         r.fullName.toLowerCase().includes(q) ||
         r.phone.includes(q) ||
         r.passportNumber.toLowerCase().includes(q) ||
         r.nik.includes(q) ||
-        (r.payInfo.bookingCode && r.payInfo.bookingCode.toLowerCase().includes(q))
-      );
-    });
+        (r.payInfo.bookingCode && r.payInfo.bookingCode.toLowerCase().includes(q)),
+    );
   }, [matchingJamaah, search]);
 
-  // Stats summary for this category
   const stats = useMemo(() => {
     let totalBilled = 0;
     let totalPaid = 0;
@@ -129,62 +100,9 @@ export function ModalDetailJamaahPembayaran({
     return { totalBilled, totalPaid, totalRemaining, count: matchingJamaah.length };
   }, [matchingJamaah]);
 
-  if (!isOpen || !mounted || !status) return null;
+  if (!isOpen || !status) return null;
 
-  const isBelumLunas = status === "Belum Lunas";
-  const isLunas = status === "Lunas";
-  const is50 = status === "Sudah 50%";
-  const isDp = status === "DP";
-
-  const config = isBelumLunas
-    ? {
-        title: "Daftar Jamaah Belum Lunas (Sisa Tagihan)",
-        desc: "Daftar seluruh jamaah dengan kewajiban pembayaran yang belum selesai / memiliki sisa tagihan",
-        badge: "Perlu Pelunasan",
-        badgeColor: "bg-rose-100 text-rose-800 border-rose-200",
-        headerColor: "from-rose-50 via-amber-50/30 to-white",
-        iconColor: "bg-rose-100 text-rose-800",
-        icon: <AlertCircle className="h-5 w-5" />,
-      }
-    : isLunas
-    ? {
-        title: "Daftar Jamaah Lunas (100%)",
-        desc: "Daftar seluruh jamaah yang telah menyelesaikan pelunasan biaya 100%",
-        badge: "Lunas 100%",
-        badgeColor: "bg-emerald-100 text-emerald-800 border-emerald-200",
-        headerColor: "from-emerald-50 via-teal-50/30 to-white",
-        iconColor: "bg-emerald-100 text-emerald-800",
-        icon: <CheckCircle2 className="h-5 w-5" />,
-      }
-    : is50
-    ? {
-        title: "Daftar Jamaah Sudah Membayar 50%",
-        desc: "Daftar jamaah dengan cicilan pembayaran mencapai 50% atau lebih",
-        badge: "Sudah 50%",
-        badgeColor: "bg-indigo-100 text-indigo-800 border-indigo-200",
-        headerColor: "from-indigo-50 via-sky-50/30 to-white",
-        iconColor: "bg-indigo-100 text-indigo-800",
-        icon: <CircleDollarSign className="h-5 w-5" />,
-      }
-    : isDp
-    ? {
-        title: "Daftar Jamaah DP (Uang Muka)",
-        desc: "Daftar jamaah yang baru membayar uang muka / DP pemesanan kursi",
-        badge: "DP Terverifikasi",
-        badgeColor: "bg-amber-100 text-amber-800 border-amber-200",
-        headerColor: "from-amber-50 via-yellow-50/30 to-white",
-        iconColor: "bg-amber-100 text-amber-800",
-        icon: <CreditCard className="h-5 w-5" />,
-      }
-    : {
-        title: "Daftar Jamaah Belum Bayar",
-        desc: "Daftar jamaah yang belum melakukan transaksi pembayaran apapun",
-        badge: "Belum Bayar",
-        badgeColor: "bg-stone-200 text-stone-800 border-stone-300",
-        headerColor: "from-stone-100 via-stone-50 to-white",
-        iconColor: "bg-stone-200 text-stone-800",
-        icon: <AlertCircle className="h-5 w-5" />,
-      };
+  const config = { title: TITLES[status] ?? "Daftar jamaah" };
 
   const handlePrint = () => {
     const printWindow = window.open("", "_blank", "width=950,height=750");
@@ -209,7 +127,7 @@ export function ModalDetailJamaahPembayaran({
           </td>
           <td style="font-size: 11px; font-family: monospace;">${j.passportNumber || "-"}</td>
           <td style="font-size: 11px;">${j.phone || "-"}</td>
-          <td style="font-size: 10px; color: #444;">${j.departureNames.join(", ") || groupName || "Reguler"}</td>
+          <td style="font-size: 10px; color: #444;">${j.departureNames.join(", ") || groupName || "-"}</td>
           <td style="text-align: right; font-size: 11px;">${formatIDR(j.payInfo.totalAmount)}</td>
           <td style="text-align: right; font-size: 11px; color: #047857; font-weight: 600;">${formatIDR(j.payInfo.paidAmount)}</td>
           <td style="text-align: right; font-size: 11px; color: #dc2626; font-weight: 700;">${formatIDR(j.payInfo.remainingAmount)}</td>
@@ -479,277 +397,150 @@ export function ModalDetailJamaahPembayaran({
     URL.revokeObjectURL(url);
   };
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-3 sm:p-5 backdrop-blur-xs font-sans"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        className="flex h-full max-h-[90vh] w-full max-w-4xl flex-col rounded-2xl bg-white shadow-2xl overflow-hidden border border-stone-200 animate-in fade-in zoom-in-95 duration-150"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className={`border-b border-stone-100 bg-gradient-to-r ${config.headerColor} px-5 py-3.5 shrink-0`}>
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className={`flex h-10 w-10 items-center justify-center rounded-xl font-bold shrink-0 ${config.iconColor}`}>
-                {config.icon}
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-sm sm:text-base font-black text-brand-cocoa truncate">
-                    {config.title}
-                  </h3>
-                  <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-black ${config.badgeColor}`}>
-                    {config.badge}
-                  </span>
-                  <span className="rounded-full bg-stone-200 px-2 py-0.5 text-[10px] font-bold text-stone-700">
-                    {stats.count} Jamaah
-                  </span>
-                </div>
-                <p className="text-xs text-stone-500 truncate mt-0.5">
-                  Rombongan: <strong className="text-brand-pink">{groupName || "Seluruh Rombongan"}</strong> · {config.desc}
-                </p>
-              </div>
-            </div>
+  const percentOf = (j: (typeof filtered)[number]) =>
+    j.payInfo.totalAmount > 0 ? Math.min(100, Math.round((j.payInfo.paidAmount / j.payInfo.totalAmount) * 100)) : null;
 
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-8 w-8 rounded-lg text-stone-400 hover:bg-stone-200 hover:text-stone-700 flex items-center justify-center font-bold transition shrink-0 cursor-pointer"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Stats Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 border-b border-stone-100 bg-stone-50/70 p-3 sm:p-3.5 text-xs shrink-0">
-          <div className="rounded-lg bg-white p-2 border border-stone-200/60 shadow-2xs">
-            <span className="text-[10px] uppercase font-bold text-stone-400 block">Total Jamaah</span>
-            <span className="text-sm font-black text-brand-cocoa block mt-0.5">{stats.count} Orang</span>
-          </div>
-          <div className="rounded-lg bg-white p-2 border border-stone-200/60 shadow-2xs">
-            <span className="text-[10px] uppercase font-bold text-stone-400 block">Total Terbayar</span>
-            <span className="text-sm font-black text-emerald-700 block mt-0.5">{formatIDR(stats.totalPaid)}</span>
-          </div>
-          <div className="rounded-lg bg-white p-2 border border-stone-200/60 shadow-2xs">
-            <span className="text-[10px] uppercase font-bold text-stone-400 block">Sisa Tagihan</span>
-            <span className="text-sm font-black text-rose-600 block mt-0.5">{formatIDR(stats.totalRemaining)}</span>
-          </div>
-          <div className="rounded-lg bg-white p-2 border border-stone-200/60 shadow-2xs">
-            <span className="text-[10px] uppercase font-bold text-stone-400 block">Total Nilai Paket</span>
-            <span className="text-sm font-black text-stone-700 block mt-0.5">{formatIDR(stats.totalBilled)}</span>
-          </div>
-        </div>
-
-        {/* Search & Actions Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-stone-100 bg-white px-5 py-2.5 shrink-0">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-stone-400" />
-            <input
-              type="text"
-              placeholder="Cari nama, paspor, telepon, atau booking..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="h-8 w-full rounded-lg border border-stone-200 bg-stone-50 pl-8 pr-3 text-xs outline-none focus:border-brand-pink focus:bg-white"
-            />
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap self-end sm:self-auto">
-            {/* Dedicated Print Out Button */}
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-stone-800 transition shadow-2xs cursor-pointer active:scale-95"
-              title="Cetak dokumen resmi A4 dengan kop PT El Massa"
-            >
-              <Printer className="h-3.5 w-3.5 text-amber-300" />
-              <span>Cetak / Print Out</span>
-            </button>
-
-            {/* CSV / Excel Export */}
-            <button
-              type="button"
-              onClick={handleExportCSV}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-bold text-stone-700 hover:bg-stone-50 transition shadow-2xs cursor-pointer"
-              title="Download file CSV untuk dibuka di Microsoft Excel atau Spreadsheet"
-            >
-              <Download className="h-3 w-3 text-emerald-600" />
-              <span className="hidden sm:inline">Export Excel</span>
-            </button>
-
-            {onFilterTable && (
+  return (
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      title={config.title}
+      subtitle={`${groupName || "Semua grup"} · ${stats.count} jamaah`}
+      footer={
+        <>
+          <span className="text-sm tabular-nums text-stone-500">
+            {filtered.length} dari {matchingJamaah.length} jamaah
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {onFilterTable ? (
               <button
                 type="button"
                 onClick={() => {
                   onFilterTable(status);
                   onClose();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-xs font-bold text-stone-700 hover:bg-stone-100 transition shadow-2xs cursor-pointer"
-                title="Tampilkan jamaah ini di tabel utama halaman database"
+                className="h-9 rounded-lg px-3 text-sm font-medium text-stone-600 hover:bg-stone-100 hover:text-brand-cocoa"
               >
-                <Filter className="h-3 w-3 text-stone-500" />
-                <span className="hidden sm:inline">Filter Tabel</span>
+                Tampilkan di tabel
               </button>
-            )}
-
+            ) : null}
             <Link
               href="/pembayaran"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-brand-pink px-2.5 py-1.5 text-xs font-bold text-white hover:bg-brand-pinkHover transition shadow-2xs"
+              className="inline-flex h-9 items-center rounded-lg border border-stone-200 px-3 text-sm font-medium text-brand-cocoa hover:bg-stone-50"
             >
-              <Receipt className="h-3 w-3" />
-              <span>Kasir ↗</span>
+              Buka kasir
             </Link>
-          </div>
-        </div>
-
-        {/* List Content */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
-          {filtered.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-center">
-              <div className="rounded-full bg-stone-100 p-3 text-stone-400 mb-2">
-                <User className="h-6 w-6" />
-              </div>
-              <h4 className="text-xs font-bold text-stone-700">Tidak ada jamaah dalam daftar ini</h4>
-              <p className="text-[11px] text-stone-400 max-w-sm mt-0.5">
-                {search
-                  ? `Tidak ada hasil yang cocok dengan kata kunci "${search}".`
-                  : `Belum ada jamaah dengan status ${status} pada rombongan ${groupName || "ini"}.`}
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {filtered.map((j, idx) => {
-                const percent = j.payInfo.percentPaid || (isLunas ? 100 : is50 ? 50 : 20);
-                const cleanPhone = String(j.phone || "").replace(/\D/g, "");
-
-                return (
-                  <div
-                    key={j.id}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-stone-200/80 bg-white p-3 hover:border-brand-pink/50 hover:bg-stone-50/50 transition shadow-2xs"
-                  >
-                    {/* Left: Info Jamaah */}
-                    <div className="flex items-start gap-3 min-w-0">
-                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-stone-100 text-[10px] font-mono font-bold text-stone-500 shrink-0 mt-0.5">
-                        {idx + 1}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <Link
-                            href={`/jamaah/${j.id}`}
-                            className="text-xs font-black text-brand-cocoa hover:text-brand-pink transition"
-                          >
-                            {j.fullName}
-                          </Link>
-                          <span
-                            className={`rounded px-1.5 py-0.2 text-[9px] font-bold ${
-                              j.gender === "F" || j.gender === "P"
-                                ? "bg-pink-100 text-pink-700"
-                                : "bg-blue-100 text-blue-700"
-                            }`}
-                          >
-                            {j.gender === "F" || j.gender === "P" ? "Wanita" : "Pria"}
-                          </span>
-                          {j.payInfo.bookingCode && j.payInfo.bookingCode !== "—" && (
-                            <span className="rounded bg-stone-100 px-1.5 py-0.2 text-[9px] font-mono font-bold text-stone-600">
-                              Kode: {j.payInfo.bookingCode}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-stone-500 mt-1">
-                          <span className="font-mono">Paspor: {j.passportNumber || "Belum ada"}</span>
-                          {j.phone && (
-                            <a
-                              href={`https://wa.me/${cleanPhone}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 font-bold text-emerald-600 hover:underline"
-                            >
-                              <MessageSquare className="h-2.5 w-2.5" />
-                              <span>{j.phone}</span>
-                            </a>
-                          )}
-                          <span className="text-stone-400">·</span>
-                          <span className="truncate max-w-[200px]" title={j.departureNames.join(", ")}>
-                            {j.departureNames.join(", ") || "Reguler"}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Right: Payment Progress & Actions */}
-                    <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-stone-100">
-                      <div className="text-left sm:text-right min-w-[130px]">
-                        <div className="flex items-center sm:justify-end gap-1.5">
-                          <span className="text-xs font-black text-brand-cocoa">
-                            {formatIDR(j.payInfo.paidAmount || (isLunas ? j.payInfo.totalAmount : 15000000))}
-                          </span>
-                          <span className={`rounded-sm px-1 py-0.2 text-[9px] font-black ${
-                            isBelumLunas
-                              ? percent >= 50
-                                ? "bg-indigo-100 text-indigo-800"
-                                : percent > 0
-                                ? "bg-amber-100 text-amber-800"
-                                : "bg-rose-100 text-rose-800"
-                              : config.badgeColor
-                          }`}>
-                            {percent}%
-                          </span>
-                        </div>
-                        <p className={`text-[10px] mt-0.5 font-bold ${j.payInfo.remainingAmount > 0 ? "text-rose-600" : "text-emerald-600"}`}>
-                          {isLunas ? "Lunas Sepenuhnya" : `Sisa: ${formatIDR(j.payInfo.remainingAmount)}`}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        <Link
-                          href={`/jamaah/${j.id}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-stone-700 hover:bg-stone-50 hover:text-brand-pink transition shadow-2xs"
-                          title="Buka Halaman Biodata & Berkas Jamaah"
-                        >
-                          <span>Profil</span>
-                          <ArrowRight className="h-3 w-3" />
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-between border-t border-stone-100 bg-stone-50/80 px-5 py-3 shrink-0">
-          <p className="text-xs text-stone-500">
-            Menampilkan <strong className="text-stone-800">{filtered.length}</strong> dari{" "}
-            <strong className="text-stone-800">{matchingJamaah.length}</strong> jamaah kategori ini
-          </p>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="inline-flex items-center gap-1 rounded-xl bg-stone-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-stone-700 transition cursor-pointer shadow-2xs"
-            >
-              <Printer className="h-3 w-3" />
-              <span>Print Out Data</span>
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-xl border border-stone-300 bg-white px-4 py-1.5 text-xs font-bold text-stone-700 hover:bg-stone-100 transition cursor-pointer shadow-2xs"
-            >
+            <button type="button" onClick={onClose} className="h-9 rounded-lg bg-brand-pink px-4 text-sm font-medium text-white hover:bg-brand-pinkHover">
               Tutup
             </button>
           </div>
+        </>
+      }
+    >
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-3 rounded-lg bg-stone-50 p-4 sm:grid-cols-3">
+        <div>
+          <dt className="text-xs text-stone-500">Total tagihan</dt>
+          <dd className="mt-0.5 text-lg font-semibold tabular-nums text-brand-cocoa">{formatIDR(stats.totalBilled)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-stone-500">Sudah dibayar</dt>
+          <dd className="mt-0.5 text-lg font-semibold tabular-nums text-brand-cocoa">{formatIDR(stats.totalPaid)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-stone-500">Sisa tagihan</dt>
+          <dd className="mt-0.5 text-lg font-semibold tabular-nums text-brand-cocoa">{formatIDR(stats.totalRemaining)}</dd>
+        </div>
+      </dl>
+
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:w-80">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" strokeWidth={1.5} />
+          <input
+            type="search"
+            placeholder="Cari nama, paspor, telepon, atau kode booking"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="h-9 w-full rounded-lg border border-stone-200 bg-white pl-9 pr-3 text-sm text-brand-cocoa outline-none placeholder:text-stone-400 focus:border-brand-pink"
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handlePrint}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-sm font-medium text-brand-cocoa hover:bg-stone-50"
+          >
+            <Printer className="h-4 w-4 text-stone-400" />
+            Cetak
+          </button>
+          <button
+            type="button"
+            onClick={handleExportCSV}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-sm font-medium text-brand-cocoa hover:bg-stone-50"
+          >
+            <Download className="h-4 w-4 text-stone-400" />
+            Unduh Excel
+          </button>
         </div>
       </div>
-    </div>,
-    document.body
+
+      {filtered.length === 0 ? (
+        <div className="mt-4 rounded-lg bg-stone-50 px-6 py-10 text-center">
+          <p className="text-sm font-medium text-brand-cocoa">Tidak ada jamaah di daftar ini</p>
+          <p className="mt-1 text-sm text-stone-500">
+            {search ? `Tidak ada yang cocok dengan "${search}".` : `${groupName || "Grup ini"} belum punya jamaah dengan status ini.`}
+          </p>
+        </div>
+      ) : (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead>
+              <tr className="text-xs text-stone-500">
+                <th className="py-2 pr-3 font-normal">Jamaah</th>
+                <th className="py-2 pr-3 text-right font-normal">Tagihan</th>
+                <th className="py-2 pr-3 text-right font-normal">Dibayar</th>
+                <th className="py-2 pr-3 text-right font-normal">Sisa</th>
+                <th className="w-8 py-2" aria-label="Buka" />
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((j) => {
+                const pct = percentOf(j);
+                return (
+                  <tr key={j.id} className="border-t border-stone-100 transition hover:bg-stone-50/70">
+                    <td className="py-2.5 pr-3">
+                      <Link href={`/jamaah/${j.id}`} className="font-medium text-brand-cocoa hover:text-brand-pink">
+                        {j.fullName}
+                      </Link>
+                      <p className="text-xs text-stone-500">
+                        {[j.payInfo.bookingCode || "Belum ada booking", j.passportNumber, j.phone].filter(Boolean).join(" · ")}
+                      </p>
+                    </td>
+                    <td className="py-2.5 pr-3 text-right tabular-nums text-stone-700">
+                      {j.hasBooking ? formatIDR(j.payInfo.totalAmount) : <span className="text-stone-400">—</span>}
+                    </td>
+                    <td className="py-2.5 pr-3 text-right tabular-nums text-stone-700">
+                      {j.hasBooking ? formatIDR(j.payInfo.paidAmount) : <span className="text-stone-400">—</span>}
+                      {pct != null ? <p className="text-xs text-stone-400">{pct}%</p> : null}
+                    </td>
+                    <td className="py-2.5 pr-3 text-right tabular-nums font-medium text-brand-cocoa">
+                      {j.hasBooking ? formatIDR(j.payInfo.remainingAmount) : <span className="font-normal text-stone-400">—</span>}
+                    </td>
+                    <td className="py-2.5 text-right">
+                      <Link
+                        href={`/jamaah/${j.id}`}
+                        aria-label={`Buka profil ${j.fullName}`}
+                        className="inline-grid h-7 w-7 place-items-center rounded-lg text-stone-400 hover:bg-stone-100 hover:text-brand-cocoa"
+                      >
+                        <ChevronRight className="h-4 w-4" />
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </ModalShell>
   );
 }
