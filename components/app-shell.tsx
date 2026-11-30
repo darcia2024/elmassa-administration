@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BarChart3,
   Bell,
@@ -453,6 +453,17 @@ export function AppShell({ children }: AppShellProps) {
   const activeHref = getActiveHref(pathname);
   const activeUser = sessionUser ?? fallbackStaff;
 
+  // Bring the current page's menu item into the middle of the sidebar, so a page
+  // low in the menu (e.g. Update Laporan) never opens with its item off-screen.
+  const sidebarRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const aside = sidebarRef.current;
+    const item = aside?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!aside || !item) return;
+    const top = item.offsetTop - aside.clientHeight / 2 + item.offsetHeight / 2;
+    aside.scrollTo({ top: Math.max(0, top) });
+  }, [activeHref, isSidebarCollapsed, sessionUser]);
+
   useEffect(() => {
     if (!isMobileNavOpen) return;
     const previousOverflow = document.body.style.overflow;
@@ -611,7 +622,7 @@ export function AppShell({ children }: AppShellProps) {
     <div className="flex h-full flex-col justify-between">
       <div>
         {/* Brand Header */}
-        <div className="mb-6 flex items-center justify-between gap-2 px-1 pt-1">
+        <div className="sticky top-0 z-10 mb-3 flex items-center justify-between gap-2 bg-white px-1 pb-3 pt-1">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
               src="/logo-el-massa.png"
@@ -667,6 +678,7 @@ export function AppShell({ children }: AppShellProps) {
                               : "text-stone-600 hover:bg-stone-100/70 hover:text-brand-cocoa font-medium"
                           }`}
                           href={item.href}
+                          aria-current={isActive ? "page" : undefined}
                           onClick={() => {
                             if (item.label === "Jadwal Keberangkatan") {
                               setIsJadwalOpen((prev) => !prev);
@@ -771,8 +783,10 @@ export function AppShell({ children }: AppShellProps) {
     <main className="min-h-screen bg-[#fafafa] text-stone-800 font-sans lg:flex">
       
       {/* Light Thin Clean Collapsible Sidebar */}
+      {/* Sticky and as tall as the screen, so the menu stays put while the page scrolls; a long menu scrolls on its own. */}
       <aside
-        className={`hidden shrink-0 border-r border-stone-200/70 bg-white transition-all duration-300 ease-in-out lg:block ${
+        ref={sidebarRef}
+        className={`hidden shrink-0 border-r border-stone-200/70 bg-white transition-all duration-300 ease-in-out lg:sticky lg:top-0 lg:block lg:h-dvh lg:self-start ${
           isSidebarCollapsed
             ? "w-0 opacity-0 -translate-x-full border-r-0 overflow-hidden px-0 py-0 pointer-events-none"
             : "w-60 opacity-100 translate-x-0 px-4 py-5 overflow-y-auto"
@@ -818,7 +832,7 @@ export function AppShell({ children }: AppShellProps) {
             className="el-drawer-panel relative h-full w-[min(85vw,260px)] overflow-y-auto border-r border-stone-200 bg-white px-4 py-5 shadow-lg"
           >
             <button
-              className="absolute right-3 top-3 grid h-7 w-7 place-items-center rounded-lg border border-stone-200 bg-white text-stone-500"
+              className="absolute right-3 top-3 z-20 grid h-7 w-7 place-items-center rounded-lg border border-stone-200 bg-white text-stone-500"
               aria-label="Tutup menu"
               type="button"
               onClick={() => setIsMobileNavOpen(false)}
