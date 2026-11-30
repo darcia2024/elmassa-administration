@@ -46,66 +46,78 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ModalTambahGroup } from "@/components/modal-tambah-group";
 
+// Grouped in the order a group of jamaah moves through the office: open the package,
+// register and book, take the money, prepare passports and letters, then send them off.
+// Team, reports and settings come after the daily work; the tutorial sits at the end.
 const navGroups = [
   {
-    label: "Menu Utama",
+    label: "Hari ini",
     items: [
       { label: "Dashboard", icon: LayoutDashboard, href: "/dashboard", aliases: ["/"] },
-      { label: "Video Tutorial", icon: PlayCircle, href: "/tutorial" },
-      // Two distinct things: the departure GROUPS (flyer, itinerary, payments,
-      // manifest) and the operational AGENDA around them (manasik, handling,
-      // settlement deadlines).
-      { label: "Jadwal Keberangkatan", icon: Plane, href: "/paket" },
+      // The operational AGENDA (manasik, handling, settlement deadlines); the departure
+      // GROUPS themselves live under Jadwal Keberangkatan.
       { label: "Kalender Kegiatan", icon: CalendarDays, href: "/jadwal" },
+    ],
+  },
+  {
+    label: "Paket & pendaftaran",
+    items: [
+      { label: "Jadwal Keberangkatan", icon: Plane, href: "/paket" },
       { label: "Pelanggan", icon: Users, href: "/pelanggan" },
       { label: "Booking", icon: ClipboardList, href: "/booking" },
       { label: "Database Jamaah", icon: Contact, href: "/jamaah" },
-      { label: "Manifest Peserta", icon: IdCard, href: "/manifest" },
-      { label: "Akun Digital UmrahMe", icon: Sparkles, href: "/umrahme" },
-      { label: "Live App Itinerary", icon: Compass, href: "/itinerary-landing" },
+    ],
+  },
+  {
+    label: "Keuangan",
+    items: [
+      { label: "Verifikasi Pembayaran", icon: CircleDollarSign, href: "/pembayaran" },
+      { label: "Invoice", icon: FileSpreadsheet, href: "/dokumen/invoice" },
+      { label: "Kwitansi", icon: ReceiptText, href: "/dokumen/kuitansi" },
+      { label: "Rekap Keuangan Grup", icon: Layers, href: "/pembayaran/rekap-grup" },
+      { label: "Pemasukan & Pengeluaran", icon: Wallet, href: "/pembayaran/arus-kas" },
     ],
   },
   {
     // Each letter type gets its own route rather than a ?jenis= query on one
     // route: usePathname() cannot tell query strings apart, so the sidebar
     // indicator stayed stuck on whichever entry was opened first.
-    label: "Administrasi",
+    label: "Dokumen & surat",
     items: [
+      { label: "Dokumen", icon: FolderOpen, href: "/dokumen" },
       { label: "Surat Menyurat", icon: Mails, href: "/administrasi/surat" },
-      { label: "Surat Pemberitahuan", icon: FileText, href: "/administrasi/surat/pemberitahuan" },
       { label: "Surat Rek. Pembuatan Paspor", icon: FileText, href: "/administrasi/surat/paspor-baru" },
       { label: "Surat Rek. Penambahan Nama", icon: FileText, href: "/administrasi/surat/paspor-tambah-nama" },
       { label: "Surat Rek. Penggantian Paspor", icon: FileText, href: "/administrasi/surat/paspor-ganti" },
       { label: "Surat Rek. Izin Cuti", icon: FileText, href: "/administrasi/surat/izin-cuti" },
-      { label: "Dokumen", icon: FolderOpen, href: "/dokumen" },
+      { label: "Surat Pemberitahuan", icon: FileText, href: "/administrasi/surat/pemberitahuan" },
     ],
   },
   {
-    label: "Pembayaran",
+    label: "Keberangkatan",
     items: [
-      { label: "Pemasukan & Pengeluaran", icon: Wallet, href: "/pembayaran/arus-kas" },
-      { label: "Verifikasi Pembayaran", icon: CircleDollarSign, href: "/pembayaran" },
-      { label: "Kwitansi", icon: ReceiptText, href: "/dokumen/kuitansi" },
-      { label: "Invoice", icon: FileSpreadsheet, href: "/dokumen/invoice" },
-      { label: "Rekap Keuangan Grup", icon: Layers, href: "/pembayaran/rekap-grup" },
+      { label: "Manifest Peserta", icon: IdCard, href: "/manifest" },
+      { label: "Akun Digital UmrahMe", icon: Sparkles, href: "/umrahme" },
+      { label: "Live App Itinerary", icon: Compass, href: "/itinerary-landing" },
     ],
   },
   {
-    label: "Operasional",
+    label: "Tim & perlengkapan",
     items: [
       { label: "Data Karyawan", icon: UserCog, href: "/operasional/karyawan" },
       { label: "Data Agen", icon: Handshake, href: "/operasional/agen" },
-      { label: "Portal My El Massa", icon: Sparkles, href: "/my-elmassa" },
       { label: "Data Stok Perlengkapan", icon: Boxes, href: "/operasional/stok" },
+      { label: "Portal My El Massa", icon: Sparkles, href: "/my-elmassa" },
     ],
   },
   {
-    label: "Kontrol",
+    label: "Laporan & pengaturan",
     items: [
       { label: "Laporan", icon: BarChart3, href: "/laporan" },
       { label: "Pitch & Presentasi", icon: Sparkles, href: "/pitch" },
       { label: "Identitas Perusahaan", icon: Building2, href: "/pengaturan/identitas" },
       { label: "Pengaturan", icon: Settings, href: "/pengaturan" },
+      { label: "Video Tutorial", icon: PlayCircle, href: "/tutorial" },
     ],
   },
 ];
@@ -639,9 +651,7 @@ export function AppShell({ children }: AppShellProps) {
 
             return (
               <div key={group.label}>
-                <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-widest text-stone-400">
-                  {group.label}
-                </p>
+                <p className="mb-1.5 px-3 text-[11px] font-semibold text-stone-400">{group.label}</p>
                 <div className="space-y-1">
                   {visibleItems.map((item) => {
                     const isActive = activeHref === item.href;
@@ -714,7 +724,6 @@ export function AppShell({ children }: AppShellProps) {
                                   }`}
                                   title={pkg.name}
                                 >
-                                  <span className="text-xs shrink-0 leading-none">{"\uD83D\uDD4B"}</span>
                                   <span className="truncate">{pkg.name}</span>
                                 </Link>
                               );
