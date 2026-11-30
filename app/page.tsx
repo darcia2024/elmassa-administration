@@ -368,7 +368,7 @@ export default function DashboardPage() {
       solidBar: "bg-stone-800",
       progress: finance?.paidPercent ?? 0,
       progressLabel: "Sudah terbayar",
-      href: "/update-laporan",
+      href: "/laporan-owner",
     },
   ];
 

@@ -1,10 +1,11 @@
 "use client";
 
-import { BarChart3, FileText, Layers, Plane, ShieldCheck, TrendingUp, Users } from "lucide-react";
+import { BarChart3, FileText, Gauge, Layers, Plane, ShieldCheck, TrendingUp, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const reportItems = [
+  { label: "Owner", href: "/laporan-owner", icon: Gauge },
   { label: "Update Grup", href: "/update-laporan", icon: Layers },
   { label: "Sisa Tagihan", href: "/laporan", icon: FileText },
   { label: "Transaksi", href: "/laporan/transaksi", icon: BarChart3 },
